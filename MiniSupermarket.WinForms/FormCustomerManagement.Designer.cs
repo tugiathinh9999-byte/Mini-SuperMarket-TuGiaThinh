@@ -152,17 +152,18 @@
             txtRewardPoints.Name = "txtRewardPoints";
             txtRewardPoints.Size = new Size(125, 30);
             txtRewardPoints.TabIndex = 11;
-            txtRewardPoints.Text = "Text = 0";
+            txtRewardPoints.Text = "  0";
             // 
             // cboMembershipRank
             // 
             cboMembershipRank.DropDownStyle = ComboBoxStyle.DropDownList;
             cboMembershipRank.FormattingEnabled = true;
-            cboMembershipRank.Items.AddRange(new object[] { "Chuẩn", "", "Bạc", "", "Vàng", "", "Bạch Kim" });
+            cboMembershipRank.Items.AddRange(new object[] { "Chuẩn", "Bạc", "Vàng", "Bạch Kim" });
             cboMembershipRank.Location = new Point(435, 285);
             cboMembershipRank.Name = "cboMembershipRank";
             cboMembershipRank.Size = new Size(151, 31);
             cboMembershipRank.TabIndex = 12;
+            cboMembershipRank.SelectedIndexChanged += cboMembershipRank_SelectedIndexChanged;
             // 
             // label1
             // 
@@ -242,12 +243,15 @@
             // 
             // dgvCustomers
             // 
+            dgvCustomers.AllowUserToAddRows = false;
+            dgvCustomers.AllowUserToDeleteRows = false;
             dgvCustomers.AllowUserToResizeRows = false;
             dgvCustomers.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             dgvCustomers.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             dgvCustomers.Location = new Point(58, 477);
             dgvCustomers.MultiSelect = false;
             dgvCustomers.Name = "dgvCustomers";
+            dgvCustomers.ReadOnly = true;
             dgvCustomers.RowHeadersVisible = false;
             dgvCustomers.RowHeadersWidth = 51;
             dgvCustomers.SelectionMode = DataGridViewSelectionMode.FullRowSelect;

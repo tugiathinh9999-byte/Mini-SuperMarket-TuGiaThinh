@@ -320,6 +320,11 @@ namespace MiniSupermarket.WinForms
             cboMembershipRank.SelectedIndex = 0;
             dgvCustomers.ClearSelection();
         }
+
+        private void cboMembershipRank_SelectedIndexChanged(object sender, EventArgs e)
+        {
+
+        }
     }
 
     // DTO nhận dữ liệu JSON từ Backend

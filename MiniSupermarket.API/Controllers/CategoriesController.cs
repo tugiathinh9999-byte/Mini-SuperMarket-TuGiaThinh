@@ -53,11 +53,15 @@ namespace MiniSupermarket.API.Controllers
         [HttpGet("{id}")]
         public IActionResult GetById(int id)
         {
-            var cat = _categories.FirstOrDefault(c => c.CategoryId == id);
+            var cat = _categories.FirstOrDefault(
+                c => c.CategoryId == id);
 
             if (cat == null)
             {
-                return NotFound(new { message = "Không tìm thấy nhóm hàng!" });
+                return NotFound(new
+                {
+                    message = "Không tìm thấy nhóm hàng!"
+                });
             }
 
             return Ok(cat);
@@ -69,8 +73,14 @@ namespace MiniSupermarket.API.Controllers
         {
             if (string.IsNullOrWhiteSpace(keyword))
             {
-                return BadRequest(new { message = "Vui lòng nhập từ khóa!" });
+                return BadRequest(new
+                {
+                    message = "Vui lòng nhập từ khóa!"
+                });
             }
+
+            // Loại bỏ khoảng trắng thừa
+            keyword = keyword.Trim();
 
             var result = _categories
                 .Where(c => c.CategoryName.Contains(
@@ -84,11 +94,20 @@ namespace MiniSupermarket.API.Controllers
         [HttpPost]
         public IActionResult Create([FromBody] Category newCat)
         {
+            // Kiểm tra tên nhóm hàng
             if (string.IsNullOrWhiteSpace(newCat.CategoryName))
             {
-                return BadRequest(new { message = "Tên không được trống!" });
+                return BadRequest(new
+                {
+                    message = "Tên nhóm hàng không được trống!"
+                });
             }
 
+            // Loại bỏ khoảng trắng thừa
+            newCat.CategoryName = newCat.CategoryName.Trim();
+            newCat.Description = newCat.Description?.Trim();
+
+            // Tự động tạo mã nhóm hàng
             newCat.CategoryId = _categories.Count > 0
                 ? _categories.Max(c => c.CategoryId) + 1
                 : 1;
@@ -105,15 +124,30 @@ namespace MiniSupermarket.API.Controllers
         [HttpPut("{id}")]
         public IActionResult Update(int id, [FromBody] Category updateCat)
         {
-            var cat = _categories.FirstOrDefault(c => c.CategoryId == id);
+            var cat = _categories.FirstOrDefault(
+                c => c.CategoryId == id);
 
+            // Kiểm tra nhóm hàng có tồn tại không
             if (cat == null)
             {
-                return NotFound(new { message = "Không tìm thấy nhóm hàng cần sửa!" });
+                return NotFound(new
+                {
+                    message = "Không tìm thấy nhóm hàng cần sửa!"
+                });
             }
 
-            cat.CategoryName = updateCat.CategoryName;
-            cat.Description = updateCat.Description;
+            // Kiểm tra tên nhóm hàng không được để trống
+            if (string.IsNullOrWhiteSpace(updateCat.CategoryName))
+            {
+                return BadRequest(new
+                {
+                    message = "Tên nhóm hàng không được trống!"
+                });
+            }
+
+            // Cập nhật thông tin nhóm hàng
+            cat.CategoryName = updateCat.CategoryName.Trim();
+            cat.Description = updateCat.Description?.Trim();
 
             return NoContent();
         }
@@ -122,11 +156,15 @@ namespace MiniSupermarket.API.Controllers
         [HttpDelete("{id}")]
         public IActionResult Delete(int id)
         {
-            var cat = _categories.FirstOrDefault(c => c.CategoryId == id);
+            var cat = _categories.FirstOrDefault(
+                c => c.CategoryId == id);
 
             if (cat == null)
             {
-                return NotFound(new { message = "Không tìm thấy nhóm hàng cần xóa!" });
+                return NotFound(new
+                {
+                    message = "Không tìm thấy nhóm hàng cần xóa!"
+                });
             }
 
             _categories.Remove(cat);

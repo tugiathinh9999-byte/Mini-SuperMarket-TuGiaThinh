@@ -7,6 +7,12 @@ namespace MiniSupermarket.API.Controllers
     [ApiController]
     public class CustomersController : ControllerBase
     {
+        // Danh sách hạng thành viên hợp lệ
+        private static readonly string[] _validRanks =
+        {
+            "Chuẩn", "Bạc", "Vàng", "Bạch Kim"
+        };
+
         // Dữ liệu mẫu lưu tạm trên RAM
         private static readonly List<Customer> _customers = new()
         {
@@ -110,6 +116,7 @@ namespace MiniSupermarket.API.Controllers
         [HttpPost]
         public IActionResult Create([FromBody] Customer newCustomer)
         {
+            // Kiểm tra tên và số điện thoại
             if (string.IsNullOrWhiteSpace(newCustomer.CustomerName)
                 || string.IsNullOrWhiteSpace(newCustomer.PhoneNumber))
             {
@@ -119,8 +126,30 @@ namespace MiniSupermarket.API.Controllers
                 });
             }
 
+            // Kiểm tra điểm tích lũy
+            if (newCustomer.RewardPoints < 0)
+            {
+                return BadRequest(new
+                {
+                    message = "Điểm tích lũy không được âm!"
+                });
+            }
+
+            // Kiểm tra hạng thành viên
+            if (string.IsNullOrWhiteSpace(newCustomer.MembershipRank)
+                || !_validRanks.Contains(newCustomer.MembershipRank.Trim()))
+            {
+                return BadRequest(new
+                {
+                    message = "Hạng thành viên không hợp lệ!"
+                });
+            }
+
+            // Loại bỏ khoảng trắng thừa
             newCustomer.CustomerName = newCustomer.CustomerName.Trim();
             newCustomer.PhoneNumber = newCustomer.PhoneNumber.Trim();
+            newCustomer.Address = newCustomer.Address?.Trim();
+            newCustomer.MembershipRank = newCustomer.MembershipRank.Trim();
 
             // Kiểm tra trùng số điện thoại
             if (_customers.Any(c =>
@@ -153,6 +182,7 @@ namespace MiniSupermarket.API.Controllers
             var customer = _customers.FirstOrDefault(
                 c => c.CustomerId == id);
 
+            // Kiểm tra khách hàng tồn tại
             if (customer == null)
             {
                 return NotFound(new
@@ -161,7 +191,7 @@ namespace MiniSupermarket.API.Controllers
                 });
             }
 
-            // Kiểm tra dữ liệu bắt buộc
+            // Kiểm tra tên và số điện thoại
             if (string.IsNullOrWhiteSpace(updateCustomer.CustomerName)
                 || string.IsNullOrWhiteSpace(updateCustomer.PhoneNumber))
             {
@@ -171,6 +201,26 @@ namespace MiniSupermarket.API.Controllers
                 });
             }
 
+            // Kiểm tra điểm tích lũy
+            if (updateCustomer.RewardPoints < 0)
+            {
+                return BadRequest(new
+                {
+                    message = "Điểm tích lũy không được âm!"
+                });
+            }
+
+            // Kiểm tra hạng thành viên
+            if (string.IsNullOrWhiteSpace(updateCustomer.MembershipRank)
+                || !_validRanks.Contains(updateCustomer.MembershipRank.Trim()))
+            {
+                return BadRequest(new
+                {
+                    message = "Hạng thành viên không hợp lệ!"
+                });
+            }
+
+            // Loại bỏ khoảng trắng thừa
             updateCustomer.CustomerName = updateCustomer.CustomerName.Trim();
             updateCustomer.PhoneNumber = updateCustomer.PhoneNumber.Trim();
 
@@ -185,11 +235,12 @@ namespace MiniSupermarket.API.Controllers
                 });
             }
 
+            // Cập nhật thông tin khách hàng
             customer.CustomerName = updateCustomer.CustomerName;
             customer.PhoneNumber = updateCustomer.PhoneNumber;
-            customer.Address = updateCustomer.Address;
+            customer.Address = updateCustomer.Address?.Trim();
             customer.RewardPoints = updateCustomer.RewardPoints;
-            customer.MembershipRank = updateCustomer.MembershipRank;
+            customer.MembershipRank = updateCustomer.MembershipRank.Trim();
 
             return NoContent();
         }
