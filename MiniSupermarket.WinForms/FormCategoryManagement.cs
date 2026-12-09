@@ -232,6 +232,12 @@ namespace MiniSupermarket.WinForms
             txtCategoryName.Clear();
             txtDescription.Clear();
         }
+
+        private void btnCustomers_Click(object sender, EventArgs e)
+        {
+            using var form = new FormCustomerManagement();
+            form.ShowDialog();
+        }
     }
 
     public class CategoryDto

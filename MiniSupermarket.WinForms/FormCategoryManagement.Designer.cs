@@ -44,6 +44,7 @@
             btnSearch = new Button();
             backgroundWorker1 = new System.ComponentModel.BackgroundWorker();
             dgvCategories = new DataGridView();
+            btnCustomers = new Button();
             ((System.ComponentModel.ISupportInitialize)dgvCategories).BeginInit();
             SuspendLayout();
             // 
@@ -55,7 +56,7 @@
             label1.ForeColor = Color.DarkBlue;
             label1.Location = new Point(310, 21);
             label1.Name = "label1";
-            label1.Size = new Size(315, 37);
+            label1.Size = new Size(398, 46);
             label1.TabIndex = 0;
             label1.Text = "QUẢN LÝ NHÓM HÀNG";
             // 
@@ -64,7 +65,7 @@
             label2.AutoSize = true;
             label2.Location = new Point(30, 80);
             label2.Name = "label2";
-            label2.Size = new Size(107, 19);
+            label2.Size = new Size(132, 23);
             label2.TabIndex = 1;
             label2.Text = "Mã nhóm hàng:";
             // 
@@ -73,7 +74,7 @@
             txtId.Location = new Point(180, 77);
             txtId.Name = "txtId";
             txtId.ReadOnly = true;
-            txtId.Size = new Size(150, 25);
+            txtId.Size = new Size(150, 30);
             txtId.TabIndex = 2;
             // 
             // label3
@@ -81,7 +82,7 @@
             label3.AutoSize = true;
             label3.Location = new Point(30, 120);
             label3.Name = "label3";
-            label3.Size = new Size(108, 19);
+            label3.Size = new Size(134, 23);
             label3.TabIndex = 3;
             label3.Text = "Tên nhóm hàng:";
             label3.Click += label3_Click;
@@ -90,7 +91,7 @@
             // 
             txtCategoryName.Location = new Point(180, 117);
             txtCategoryName.Name = "txtCategoryName";
-            txtCategoryName.Size = new Size(500, 25);
+            txtCategoryName.Size = new Size(500, 30);
             txtCategoryName.TabIndex = 4;
             // 
             // label4
@@ -98,7 +99,7 @@
             label4.AutoSize = true;
             label4.Location = new Point(30, 160);
             label4.Name = "label4";
-            label4.Size = new Size(49, 19);
+            label4.Size = new Size(59, 23);
             label4.TabIndex = 5;
             label4.Text = "Mô tả:";
             // 
@@ -157,24 +158,24 @@
             // label5
             // 
             label5.AutoSize = true;
-            label5.Location = new Point(30, 310);
+            label5.Location = new Point(30, 372);
             label5.Name = "label5";
-            label5.Size = new Size(67, 19);
+            label5.Size = new Size(83, 23);
             label5.TabIndex = 11;
             label5.Text = "Tìm kiếm:";
             // 
             // txtKeyword
             // 
-            txtKeyword.Location = new Point(180, 307);
+            txtKeyword.Location = new Point(180, 365);
             txtKeyword.Name = "txtKeyword";
-            txtKeyword.Size = new Size(370, 25);
+            txtKeyword.Size = new Size(370, 30);
             txtKeyword.TabIndex = 12;
             // 
             // btnSearch
             // 
             btnSearch.BackColor = Color.RoyalBlue;
             btnSearch.ForeColor = Color.White;
-            btnSearch.Location = new Point(570, 300);
+            btnSearch.Location = new Point(570, 355);
             btnSearch.Name = "btnSearch";
             btnSearch.Size = new Size(120, 40);
             btnSearch.TabIndex = 13;
@@ -188,20 +189,34 @@
             dgvCategories.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             dgvCategories.BackgroundColor = Color.White;
             dgvCategories.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvCategories.Location = new Point(30, 360);
+            dgvCategories.Location = new Point(30, 428);
             dgvCategories.MultiSelect = false;
             dgvCategories.Name = "dgvCategories";
             dgvCategories.ReadOnly = true;
+            dgvCategories.RowHeadersWidth = 51;
             dgvCategories.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             dgvCategories.Size = new Size(920, 220);
             dgvCategories.TabIndex = 14;
             // 
+            // btnCustomers
+            // 
+            btnCustomers.BackColor = Color.LightSkyBlue;
+            btnCustomers.ForeColor = Color.White;
+            btnCustomers.Location = new Point(180, 305);
+            btnCustomers.Name = "btnCustomers";
+            btnCustomers.Size = new Size(180, 40);
+            btnCustomers.TabIndex = 15;
+            btnCustomers.Text = "Quản lý khách hàng";
+            btnCustomers.UseVisualStyleBackColor = false;
+            btnCustomers.Click += btnCustomers_Click;
+            // 
             // FormCategoryManagement
             // 
-            AutoScaleDimensions = new SizeF(7F, 17F);
+            AutoScaleDimensions = new SizeF(9F, 23F);
             AutoScaleMode = AutoScaleMode.Font;
             BackColor = Color.White;
             ClientSize = new Size(992, 702);
+            Controls.Add(btnCustomers);
             Controls.Add(dgvCategories);
             Controls.Add(btnSearch);
             Controls.Add(txtKeyword);
@@ -244,5 +259,6 @@
         private Button btnSearch;
         private System.ComponentModel.BackgroundWorker backgroundWorker1;
         private DataGridView dgvCategories;
+        private Button btnCustomers;
     }
 }
