@@ -209,7 +209,7 @@
             btnDelete.BackColor = Color.LightCoral;
             btnDelete.Location = new Point(466, 372);
             btnDelete.Name = "btnDelete";
-            btnDelete.Size = new Size(94, 29);
+            btnDelete.Size = new Size(185, 29);
             btnDelete.TabIndex = 17;
             btnDelete.Text = "Xóa";
             btnDelete.UseVisualStyleBackColor = false;
