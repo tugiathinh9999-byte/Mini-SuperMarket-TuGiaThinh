@@ -1,12 +1,10 @@
-﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using MiniSupermarket.API.Models;
 
 namespace MiniSupermarket.API.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    [Authorize]
     public class CategoriesController : ControllerBase
     {
         // Dữ liệu mẫu lưu tạm trên RAM
@@ -172,30 +170,6 @@ namespace MiniSupermarket.API.Controllers
             _categories.Remove(cat);
 
             return NoContent();
-        }
-
-        // 7. Kiểm tra quyền Admin
-        // Chỉ Admin mới được truy cập
-        [HttpGet("admin-dashboard")]
-        [Authorize(Roles = "Admin")]
-        public IActionResult GetAdminDashboard()
-        {
-            return Ok(new
-            {
-                message = "Chào mừng Admin! Bạn có toàn quyền quản trị hệ thống siêu thị mini."
-            });
-        }
-
-        // 8. Kiểm tra quyền nhân viên
-        // Cả Admin và Cashier đều được truy cập
-        [HttpGet("staff-pos")]
-        [Authorize(Roles = "Admin,Cashier")]
-        public IActionResult GetStaffPos()
-        {
-            return Ok(new
-            {
-                message = "Màn hình POS Thu ngân sẵn sàng phục vụ bán hàng."
-            });
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿namespace MiniSupermarket.WinForms
+namespace MiniSupermarket.WinForms
 {
     internal static class Program
     {
@@ -7,8 +7,7 @@
         {
             ApplicationConfiguration.Initialize();
 
-            // Khởi chạy màn hình đăng nhập
-            Application.Run(new FormLogin());
+            Application.Run(new FormCategoryManagement());
         }
     }
 }

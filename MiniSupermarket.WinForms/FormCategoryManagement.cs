@@ -1,55 +1,25 @@
-﻿using System.Net.Http.Headers;
-using System.Net.Http.Json;
+﻿using System.Net.Http.Json;
 
 namespace MiniSupermarket.WinForms
 {
     public partial class FormCategoryManagement : Form
     {
+        private static readonly HttpClient _client = new HttpClient
+        {
+            BaseAddress = new Uri("https://localhost:7267/api/")
+        };
+
         public FormCategoryManagement()
         {
             InitializeComponent();
 
-            Load -= FormCategoryManagement_Load;
             Load += FormCategoryManagement_Load;
-
-            btnLoad.Click -= btnLoad_Click;
             btnLoad.Click += btnLoad_Click;
-
-            btnAdd.Click -= btnAdd_Click;
             btnAdd.Click += btnAdd_Click;
-
-            btnUpdate.Click -= btnUpdate_Click;
             btnUpdate.Click += btnUpdate_Click;
-
-            btnDelete.Click -= btnDelete_Click;
             btnDelete.Click += btnDelete_Click;
-
-            btnSearch.Click -= btnSearch_Click;
             btnSearch.Click += btnSearch_Click;
-
-            dgvCategories.CellClick -= dgvCategories_CellClick;
             dgvCategories.CellClick += dgvCategories_CellClick;
-
-            btnCustomers.Click -= btnCustomers_Click;
-            btnCustomers.Click += btnCustomers_Click;
-        }
-
-        // Tạo HttpClient có đính kèm JWT Token
-        private HttpClient GetAuthenticatedClient()
-        {
-            var client = new HttpClient
-            {
-                BaseAddress = new Uri("https://localhost:7267/api/")
-            };
-
-            if (!string.IsNullOrEmpty(SessionManager.JwtToken))
-            {
-                client.DefaultRequestHeaders.Authorization =
-                    new AuthenticationHeaderValue(
-                        "Bearer", SessionManager.JwtToken);
-            }
-
-            return client;
         }
 
         private void label3_Click(object? sender, EventArgs e)
@@ -68,17 +38,14 @@ namespace MiniSupermarket.WinForms
         {
             try
             {
-                using var client = GetAuthenticatedClient();
-
-                var categories = await client
+                var categories = await _client
                     .GetFromJsonAsync<List<CategoryDto>>("categories");
 
                 dgvCategories.DataSource = categories;
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
-                    "Lỗi quyền truy cập hoặc mất kết nối: " + ex.Message);
+                MessageBox.Show("Lỗi kết nối Server: " + ex.Message);
             }
         }
 
@@ -126,9 +93,7 @@ namespace MiniSupermarket.WinForms
 
             try
             {
-                using var client = GetAuthenticatedClient();
-
-                var response = await client
+                var response = await _client
                     .PostAsJsonAsync("categories", category);
 
                 if (response.IsSuccessStatusCode)
@@ -173,9 +138,7 @@ namespace MiniSupermarket.WinForms
 
             try
             {
-                using var client = GetAuthenticatedClient();
-
-                var response = await client
+                var response = await _client
                     .PutAsJsonAsync($"categories/{id}", category);
 
                 if (response.IsSuccessStatusCode)
@@ -216,9 +179,7 @@ namespace MiniSupermarket.WinForms
 
             try
             {
-                using var client = GetAuthenticatedClient();
-
-                var response = await client
+                var response = await _client
                     .DeleteAsync($"categories/{id}");
 
                 if (response.IsSuccessStatusCode)
@@ -252,9 +213,7 @@ namespace MiniSupermarket.WinForms
 
             try
             {
-                using var client = GetAuthenticatedClient();
-
-                var categories = await client
+                var categories = await _client
                     .GetFromJsonAsync<List<CategoryDto>>(
                         $"categories/search?keyword={Uri.EscapeDataString(keyword)}");
 
@@ -274,9 +233,7 @@ namespace MiniSupermarket.WinForms
             txtDescription.Clear();
         }
 
-        // Mở Form quản lý khách hàng
-        private void btnCustomers_Click(
-            object? sender, EventArgs e)
+        private void btnCustomers_Click(object sender, EventArgs e)
         {
             using var form = new FormCustomerManagement();
             form.ShowDialog();
