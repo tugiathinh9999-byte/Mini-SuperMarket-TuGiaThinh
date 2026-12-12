@@ -1,5 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using MiniSupermarket.API.Data;
 using MiniSupermarket.API.Models;
 
 namespace MiniSupermarket.API.Controllers
@@ -9,112 +11,84 @@ namespace MiniSupermarket.API.Controllers
     [Authorize]
     public class CategoriesController : ControllerBase
     {
-        // Dữ liệu mẫu lưu tạm trên RAM
-        private static readonly List<Category> _categories = new()
+        private readonly SupermarketDbContext _context;
+
+        // Kết nối cơ sở dữ liệu SQL Server
+        public CategoriesController(SupermarketDbContext context)
         {
-            new Category
-            {
-                CategoryId = 1,
-                CategoryName = "Bánh kẹo & Đồ ăn vặt",
-                Description = "Snack, bánh quy, kẹo dẻo"
-            },
-            new Category
-            {
-                CategoryId = 2,
-                CategoryName = "Nước giải khát & Trà",
-                Description = "Nước ngọt, nước khoáng, trà"
-            },
-            new Category
-            {
-                CategoryId = 3,
-                CategoryName = "Sữa & Sản phẩm từ sữa",
-                Description = "Sữa tươi, sữa chua, phô mai"
-            },
-            new Category
-            {
-                CategoryId = 4,
-                CategoryName = "Mì gói & Thực phẩm ăn liền",
-                Description = "Mì ăn liền, phở khô, cháo gói"
-            },
-            new Category
-            {
-                CategoryId = 5,
-                CategoryName = "Gia vị & Dầu ăn",
-                Description = "Nước mắm, hạt nêm, dầu thực vật"
-            }
-        };
+            _context = context;
+        }
 
         // 1. Lấy toàn bộ danh sách nhóm hàng
         [HttpGet]
-        public IActionResult GetAll()
+        public async Task<IActionResult> GetAll()
         {
-            return Ok(_categories);
+            var list = await _context.Categories
+                .AsNoTracking()
+                .ToListAsync();
+
+            return Ok(list);
         }
 
         // 2. Lấy nhóm hàng theo ID
         [HttpGet("{id}")]
-        public IActionResult GetById(int id)
+        public async Task<IActionResult> GetById(int id)
         {
-            var cat = _categories.FirstOrDefault(
-                c => c.CategoryId == id);
+            var category = await _context.Categories.FindAsync(id);
 
-            if (cat == null)
+            if (category == null)
             {
                 return NotFound(new
                 {
-                    message = "Không tìm thấy nhóm hàng!"
+                    message = "Không tìm thấy nhóm hàng trong CSDL!"
                 });
             }
 
-            return Ok(cat);
+            return Ok(category);
         }
 
         // 3. Tìm kiếm nhóm hàng
         [HttpGet("search")]
-        public IActionResult Search([FromQuery] string keyword)
+        public async Task<IActionResult> Search([FromQuery] string keyword)
         {
             if (string.IsNullOrWhiteSpace(keyword))
             {
                 return BadRequest(new
                 {
-                    message = "Vui lòng nhập từ khóa!"
+                    message = "Vui lòng nhập từ khóa tìm kiếm!"
                 });
             }
 
-            // Loại bỏ khoảng trắng thừa
             keyword = keyword.Trim();
 
-            var result = _categories
-                .Where(c => c.CategoryName.Contains(
-                    keyword, StringComparison.OrdinalIgnoreCase))
-                .ToList();
+            var result = await _context.Categories
+                .AsNoTracking()
+                .Where(c => c.CategoryName.Contains(keyword))
+                .ToListAsync();
 
             return Ok(result);
         }
 
         // 4. Thêm mới nhóm hàng
         [HttpPost]
-        public IActionResult Create([FromBody] Category newCat)
+        public async Task<IActionResult> Create([FromBody] Category newCat)
         {
-            // Kiểm tra tên nhóm hàng
             if (string.IsNullOrWhiteSpace(newCat.CategoryName))
             {
                 return BadRequest(new
                 {
-                    message = "Tên nhóm hàng không được trống!"
+                    message = "Tên nhóm hàng không được để trống!"
                 });
             }
 
-            // Loại bỏ khoảng trắng thừa
+            // SQL Server tự động tăng mã nhóm hàng
+            newCat.CategoryId = 0;
             newCat.CategoryName = newCat.CategoryName.Trim();
             newCat.Description = newCat.Description?.Trim();
 
-            // Tự động tạo mã nhóm hàng
-            newCat.CategoryId = _categories.Count > 0
-                ? _categories.Max(c => c.CategoryId) + 1
-                : 1;
+            _context.Categories.Add(newCat);
 
-            _categories.Add(newCat);
+            await _context.SaveChangesAsync();
 
             return CreatedAtAction(
                 nameof(GetById),
@@ -124,12 +98,11 @@ namespace MiniSupermarket.API.Controllers
 
         // 5. Cập nhật nhóm hàng
         [HttpPut("{id}")]
-        public IActionResult Update(int id, [FromBody] Category updateCat)
+        public async Task<IActionResult> Update(
+            int id, [FromBody] Category updateCat)
         {
-            var cat = _categories.FirstOrDefault(
-                c => c.CategoryId == id);
+            var cat = await _context.Categories.FindAsync(id);
 
-            // Kiểm tra nhóm hàng có tồn tại không
             if (cat == null)
             {
                 return NotFound(new
@@ -138,28 +111,27 @@ namespace MiniSupermarket.API.Controllers
                 });
             }
 
-            // Kiểm tra tên nhóm hàng không được để trống
             if (string.IsNullOrWhiteSpace(updateCat.CategoryName))
             {
                 return BadRequest(new
                 {
-                    message = "Tên nhóm hàng không được trống!"
+                    message = "Tên nhóm hàng không được để trống!"
                 });
             }
 
-            // Cập nhật thông tin nhóm hàng
             cat.CategoryName = updateCat.CategoryName.Trim();
             cat.Description = updateCat.Description?.Trim();
+
+            await _context.SaveChangesAsync();
 
             return NoContent();
         }
 
         // 6. Xóa nhóm hàng
         [HttpDelete("{id}")]
-        public IActionResult Delete(int id)
+        public async Task<IActionResult> Delete(int id)
         {
-            var cat = _categories.FirstOrDefault(
-                c => c.CategoryId == id);
+            var cat = await _context.Categories.FindAsync(id);
 
             if (cat == null)
             {
@@ -169,32 +141,44 @@ namespace MiniSupermarket.API.Controllers
                 });
             }
 
-            _categories.Remove(cat);
+            // Không xóa nhóm hàng đang chứa sản phẩm
+            bool hasProducts = await _context.Products
+                .AnyAsync(p => p.CategoryId == id);
+
+            if (hasProducts)
+            {
+                return Conflict(new
+                {
+                    message = "Không thể xóa nhóm hàng đang chứa sản phẩm!"
+                });
+            }
+
+            _context.Categories.Remove(cat);
+
+            await _context.SaveChangesAsync();
 
             return NoContent();
         }
 
-        // 7. Kiểm tra quyền Admin
-        // Chỉ Admin mới được truy cập
+        // 7. Kiểm tra quyền Admin - giữ lại Lab 2
         [HttpGet("admin-dashboard")]
         [Authorize(Roles = "Admin")]
         public IActionResult GetAdminDashboard()
         {
             return Ok(new
             {
-                message = "Chào mừng Admin! Bạn có toàn quyền quản trị hệ thống siêu thị mini."
+                message = "Chào mừng Admin đến hệ thống Đà Lạt Farm!"
             });
         }
 
-        // 8. Kiểm tra quyền nhân viên
-        // Cả Admin và Cashier đều được truy cập
+        // 8. Kiểm tra quyền nhân viên - giữ lại Lab 2
         [HttpGet("staff-pos")]
         [Authorize(Roles = "Admin,Cashier")]
         public IActionResult GetStaffPos()
         {
             return Ok(new
             {
-                message = "Màn hình POS Thu ngân sẵn sàng phục vụ bán hàng."
+                message = "Màn hình POS Đà Lạt Farm sẵn sàng phục vụ bán hàng."
             });
         }
     }

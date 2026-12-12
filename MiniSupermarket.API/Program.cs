@@ -1,15 +1,29 @@
 ﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using MiniSupermarket.API.Data;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Lấy khóa bí mật JWT
+// ============================================
+// 1. Kết nối SQL Server - Đà Lạt Farm (Lab 3)
+// ============================================
+
+var connectionString = builder.Configuration
+    .GetConnectionString("DefaultConnection");
+
+builder.Services.AddDbContext<SupermarketDbContext>(options =>
+    options.UseSqlServer(connectionString));
+
+// ============================================
+// 2. Cấu hình JWT Authentication (Lab 2)
+// ============================================
+
 var jwtSecret = builder.Configuration["JwtSettings:Secret"]
     ?? "SupermarketSecretKeyDoAnMonHoc2026SecureString!!";
 
-// Cấu hình xác thực JWT Bearer
 builder.Services.AddAuthentication(options =>
 {
     options.DefaultAuthenticateScheme =
@@ -25,30 +39,31 @@ builder.Services.AddAuthentication(options =>
         ValidateIssuerSigningKey = true,
 
         IssuerSigningKey = new SymmetricSecurityKey(
-            Encoding.ASCII.GetBytes(jwtSecret)),
+            Encoding.UTF8.GetBytes(jwtSecret)),
 
         ValidateIssuer = false,
         ValidateAudience = false,
-
         ValidateLifetime = true,
         ClockSkew = TimeSpan.Zero
     };
 });
 
-// Cấu hình phân quyền
 builder.Services.AddAuthorization();
 
-// Đăng ký Controllers
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 
-// Cấu hình Swagger và nút Authorize
+// ============================================
+// 3. Cấu hình Swagger và Bearer Token
+// ============================================
+
 builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new OpenApiInfo
     {
-        Title = "MiniSupermarket API",
-        Version = "v1"
+        Title = "Đà Lạt Farm - MiniSupermarket API",
+        Version = "v1",
+        Description = "API quản lý siêu thị Mini Rau sạch Đà Lạt Farm"
     });
 
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
@@ -58,7 +73,7 @@ builder.Services.AddSwaggerGen(options =>
         Scheme = "bearer",
         BearerFormat = "JWT",
         In = ParameterLocation.Header,
-        Description = "Dán JWT Token nhận được sau khi đăng nhập."
+        Description = "Nhập JWT Token nhận được sau khi đăng nhập."
     });
 
     options.AddSecurityRequirement(new OpenApiSecurityRequirement
@@ -79,7 +94,10 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
-// Bật Swagger trong môi trường phát triển
+// ============================================
+// 4. Cấu hình Middleware
+// ============================================
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -88,7 +106,6 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-// Xác thực trước, phân quyền sau
 app.UseAuthentication();
 app.UseAuthorization();
 
