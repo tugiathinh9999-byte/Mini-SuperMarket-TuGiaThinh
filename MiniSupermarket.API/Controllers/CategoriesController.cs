@@ -25,6 +25,7 @@ namespace MiniSupermarket.API.Controllers
         {
             var list = await _context.Categories
                 .AsNoTracking()
+                .OrderBy(c => c.CategoryId)
                 .ToListAsync();
 
             return Ok(list);
@@ -81,10 +82,24 @@ namespace MiniSupermarket.API.Controllers
                 });
             }
 
-            // SQL Server tự động tăng mã nhóm hàng
-            newCat.CategoryId = 0;
+            // Loại bỏ khoảng trắng thừa
             newCat.CategoryName = newCat.CategoryName.Trim();
             newCat.Description = newCat.Description?.Trim();
+
+            // Kiểm tra trùng tên nhóm hàng
+            bool nameExists = await _context.Categories
+                .AnyAsync(c => c.CategoryName == newCat.CategoryName);
+
+            if (nameExists)
+            {
+                return Conflict(new
+                {
+                    message = "Tên nhóm hàng đã tồn tại!"
+                });
+            }
+
+            // SQL Server tự động tăng mã nhóm hàng
+            newCat.CategoryId = 0;
 
             _context.Categories.Add(newCat);
 
@@ -103,6 +118,7 @@ namespace MiniSupermarket.API.Controllers
         {
             var cat = await _context.Categories.FindAsync(id);
 
+            // Kiểm tra nhóm hàng tồn tại
             if (cat == null)
             {
                 return NotFound(new
@@ -111,6 +127,7 @@ namespace MiniSupermarket.API.Controllers
                 });
             }
 
+            // Kiểm tra tên nhóm hàng
             if (string.IsNullOrWhiteSpace(updateCat.CategoryName))
             {
                 return BadRequest(new
@@ -119,7 +136,24 @@ namespace MiniSupermarket.API.Controllers
                 });
             }
 
-            cat.CategoryName = updateCat.CategoryName.Trim();
+            updateCat.CategoryName = updateCat.CategoryName.Trim();
+
+            // Kiểm tra trùng tên với nhóm hàng khác
+            bool nameExists = await _context.Categories
+                .AnyAsync(c =>
+                    c.CategoryName == updateCat.CategoryName &&
+                    c.CategoryId != id);
+
+            if (nameExists)
+            {
+                return Conflict(new
+                {
+                    message = "Tên nhóm hàng đã tồn tại!"
+                });
+            }
+
+            // Cập nhật thông tin
+            cat.CategoryName = updateCat.CategoryName;
             cat.Description = updateCat.Description?.Trim();
 
             await _context.SaveChangesAsync();

@@ -230,6 +230,7 @@ namespace MiniSupermarket.API.Controllers
         {
             var customer = await _context.Customers.FindAsync(id);
 
+            // Kiểm tra khách hàng có tồn tại không
             if (customer == null)
             {
                 return NotFound(new
@@ -238,6 +239,19 @@ namespace MiniSupermarket.API.Controllers
                 });
             }
 
+            // Kiểm tra khách hàng đã có hóa đơn chưa
+            bool hasOrders = await _context.Orders
+                .AnyAsync(o => o.CustomerId == id);
+
+            if (hasOrders)
+            {
+                return Conflict(new
+                {
+                    message = "Không thể xóa khách hàng đã có hóa đơn!"
+                });
+            }
+
+            // Xóa khách hàng
             _context.Customers.Remove(customer);
 
             await _context.SaveChangesAsync();
