@@ -1,570 +1,1079 @@
-🥬 SIÊU THỊ MINI RAU SẠCH ĐÀ LẠT FARM
+# 🥬 SIÊU THỊ MINI RAU SẠCH ĐÀ LẠT FARM
 
-Đề tài: Nghiên cứu và Xây dựng Ứng dụng Quản lý Cửa hàng Bán lẻ sử dụng .NET Core Web API – Siêu thị Mini Rau sạch Đà Lạt Farm.
-
-Môn học: Lập trình Ứng dụng .NET Core (Mã môn: 229162).
-
-Bài thực hành: Lab 3 – Tích hợp SQL Server và Entity Framework Core Code-First (Backend & WinForms Client).
-
-📖 1. Giới thiệu đề tài
-
-Ứng dụng hỗ trợ nhân viên Đà Lạt Farm tra cứu rau củ, quản lý khách hàng và lập hóa đơn tại quầy. Quản trị viên có thể quản lý tài khoản, hủy hóa đơn và theo dõi doanh thu.
-
-Trọng tâm Lab 3 là chuyển dữ liệu nhóm hàng và khách hàng từ bộ nhớ tạm sang SQL Server bằng EF Core Code-First. Phần mở rộng gồm quản lý sản phẩm, tài khoản, bán hàng POS, hóa đơn và thống kê.
-
-🏗️ 2. Mô hình Kiến trúc Hệ thống
-
-Thành phần
-
-Nhiệm vụ
-
-MiniSupermarket.WinForms
-
-Nhận thao tác người dùng, gửi yêu cầu HTTP và hiển thị kết quả
-
-MiniSupermarket.API
-
-Xác thực JWT, kiểm tra quyền, xử lý nghiệp vụ và truy vấn dữ liệu qua SupermarketDbContext
-
-SQL Server Express
-
-Lưu dữ liệu trong DaLatFarmDbV2
-
-Khi đăng nhập thành công, WinForms lưu JWT và vai trò trong SessionManager. Các yêu cầu tiếp theo gửi kèm Authorization: Bearer <token>. API kiểm tra quyền trước khi thao tác với dữ liệu.
-
-🛠️ 3. Công nghệ và Công cụ Sử dụng
-
-C# và .NET 8, ASP.NET Core Web API, Windows Forms.
-
-SQL Server Express, EF Core Code-First, LINQ và Migrations.
-
-JWT Bearer, ASP.NET Core Identity PasswordHasher.
-
-HttpClient, System.Net.Http.Json, Swagger UI và SQL Server Management Studio (SSMS).
-
-Các thư viện Entity Framework Core
-
-Thư viện
-
-Phiên bản
-
-Microsoft.EntityFrameworkCore.SqlServer
-
-8.0.28
-
-Microsoft.EntityFrameworkCore.Tools
-
-8.0.28
-
-Microsoft.EntityFrameworkCore.Design
-
-8.0.28
-
-🗄️ 4. Thiết kế Cơ sở dữ liệu
-
-Cơ sở dữ liệu DaLatFarmDbV2 gồm 6 bảng nghiệp vụ. EF Core quản lý riêng lịch sử migration trong __EFMigrationsHistory.
-
-Bảng
-
-Khóa chính
-
-Nội dung và liên kết
-
-Categories
-
-CategoryId
-
-Tên nhóm hàng và mô tả
-
-Products
-
-ProductId
-
-Mã vạch, tên, đơn giá, tồn kho và CategoryId
-
-Customers
-
-CustomerId
-
-Họ tên, số điện thoại, địa chỉ, điểm và hạng thành viên
-
-Users
-
-UserId
-
-Tên đăng nhập, họ tên, mật khẩu đã băm, vai trò và trạng thái
-
-Orders
-
-OrderId
-
-CustomerId, UserId, ngày lập, tổng tiền và trạng thái
-
-OrderDetails
-
-OrderDetailId
-
-OrderId, ProductId, số lượng, đơn giá lúc bán và thành tiền
-
-Một nhóm hàng có thể có nhiều sản phẩm. Một hóa đơn thuộc về một khách hàng, do một nhân viên lập và có thể gồm nhiều dòng sản phẩm. SQL Server kiểm soát tính duy nhất của mã vạch, số điện thoại khách hàng và tên đăng nhập.
-
-Khách hàng mẫu theo đề Lab 3
-
-Mã
-
-Họ tên
-
-Số điện thoại
-
-Điểm
-
-Hạng
-
-1
-
-Nguyễn Văn A
-
-0901122334
-
-150
-
-Vàng
-
-2
-
-Trần Thị B
-
-0918877665
-
-50
-
-Bạc
-
-3
-
-Lê Văn C
-
-0983344556
-
-10
-
-Chuẩn
-
-Khách hàng mới có điểm mặc định là 0 và hạng mặc định là Chuẩn.
-
-⚙️ 5. Các chức năng đã hoàn thành
-
-Phân hệ
-
-Chức năng
-
-Đăng nhập
-
-Kiểm tra tài khoản, mật khẩu và trạng thái hoạt động, cấp JWT
-
-Nhóm hàng
-
-Thêm, xem, sửa, xóa, tìm theo tên và kiểm tra trùng tên
-
-Khách hàng
-
-Quản lý thông tin, điểm và hạng thành viên, tìm theo tên hoặc số điện thoại
-
-Sản phẩm
-
-Quản lý giá, mã vạch và số lượng, lọc theo nhóm, xem hàng sắp hết hoặc đã hết
-
-Tài khoản
-
-Quản lý nhân viên, khóa, mở khóa và đặt lại mật khẩu
-
-Bán hàng POS
-
-Chọn khách hàng, thêm sản phẩm vào giỏ và thanh toán
-
-Hóa đơn
-
-Xem chi tiết, tìm kiếm, lọc theo ngày và hủy hóa đơn
-
-Thống kê
-
-Tổng số hóa đơn, số đã thanh toán, số đã hủy, tổng doanh thu, doanh thu hôm nay, hóa đơn hôm nay và tổng số sản phẩm đã bán
-
-Khi bán hàng, API lấy giá từ cơ sở dữ liệu, kiểm tra số lượng và lưu hóa đơn, chi tiết cùng thay đổi tồn kho trong một giao dịch. Khi hủy, hệ thống giữ hóa đơn để tra cứu và hoàn lại tồn kho. Hệ thống chặn xóa nhóm hàng đang có sản phẩm và khách hàng đã có hóa đơn.
-
-🔐 6. Phân quyền Người dùng
-
-Thao tác
-
-Admin
-
-Cashier
-
-Đăng nhập và quản lý nhóm hàng
-
-✅
-
-✅
-
-Xem, tìm, thêm và sửa khách hàng
-
-✅
-
-✅
-
-Xóa khách hàng chưa có hóa đơn
-
-✅
-
-❌
-
-Tra cứu sản phẩm và tồn kho
-
-✅
-
-✅
-
-Thêm, sửa và xóa sản phẩm
-
-✅
-
-❌
-
-Quản lý tài khoản nhân viên
-
-✅
-
-❌
-
-Bán hàng, xem hóa đơn và chi tiết
-
-✅
-
-✅
-
-Hủy hóa đơn, lọc theo nhân viên và xem thống kê
-
-✅
-
-❌
-
-API kiểm tra quyền độc lập với việc ẩn nút trên WinForms.
-
-Tài khoản thực hành cục bộ gồm admin và cashier với mật khẩu mẫu 123456. Ở môi trường Development, chương trình chỉ khởi tạo mật khẩu cho tài khoản mẫu chưa có mật khẩu khi kết nối đúng máy chủ và tên database ở mục 9. Không dùng tài khoản mẫu cho hệ thống thật.
-
-🌐 7. Danh sách RESTful API
-
-Các đường dẫn dưới đây được nhóm theo controller. Xem Swagger để biết cấu trúc JSON và tham số của từng yêu cầu.
-
-/api/Auth
-
-POST /api/Auth/login
-
-GET /api/Auth/profile
-
-/api/Categories
-
-GET /api/Categories
-
-GET /api/Categories/{id}
-
-GET /api/Categories/search
-
-POST /api/Categories
-
-PUT /api/Categories/{id}
-
-DELETE /api/Categories/{id}
-
-GET /api/Categories/admin-dashboard
-
-GET /api/Categories/staff-pos
-
-/api/Customers
-
-GET /api/Customers
-
-GET /api/Customers/{id}
-
-GET /api/Customers/search
-
-POST /api/Customers
-
-PUT /api/Customers/{id}
-
-DELETE /api/Customers/{id}
-
-/api/Products
-
-GET /api/Products
-
-GET /api/Products/{id}
-
-GET /api/Products/search
-
-GET /api/Products/category/{categoryId}
-
-POST /api/Products
-
-PUT /api/Products/{id}
-
-DELETE /api/Products/{id}
-
-GET /api/Products/out-of-stock
-
-GET /api/Products/low-stock
-
-/api/Users
-
-GET /api/Users
-
-GET /api/Users/{id}
-
-GET /api/Users/search
-
-POST /api/Users
-
-PUT /api/Users/{id}
-
-PATCH /api/Users/{id}/lock
-
-PATCH /api/Users/{id}/unlock
-
-PUT /api/Users/{id}/reset-password
-
-PUT /api/Users/change-password
-
-DELETE /api/Users/{id}
-
-/api/Orders
-
-GET /api/Orders
-
-GET /api/Orders/{id}
-
-GET /api/Orders/{id}/details
-
-GET /api/Orders/search
-
-GET /api/Orders/customer/{customerId}
-
-GET /api/Orders/user/{userId}
-
-GET /api/Orders/filter-date
-
-POST /api/Orders
-
-PATCH /api/Orders/{id}/cancel
-
-GET /api/Orders/statistics
-
-Ví dụ tìm khách hàng theo số điện thoại bằng GET /api/Customers/search?keyword=0901 hoặc xem hàng sắp hết bằng GET /api/Products/low-stock?threshold=10.
-
-📂 8. Cấu trúc Solution
-
-Vị trí
-
-Nội dung
-
-Mini-SuperMarket-TuGiaThinh.sln
-
-Solution chứa hai project
-
-MiniSupermarket.API/Controllers/
-
-Auth, Categories, Customers, Products, Users và Orders
-
-MiniSupermarket.API/Models/
-
-Category, Customer, Product, User, Order và OrderDetail
-
-MiniSupermarket.API/Data/SupermarketDbContext.cs
-
-Ánh xạ bảng, quan hệ, chỉ mục và dữ liệu mẫu
-
-MiniSupermarket.API/Migrations/
-
-Lịch sử thay đổi cấu trúc và dữ liệu mẫu
-
-MiniSupermarket.API/Program.cs
-
-Kết nối SQL Server, xác thực, phân quyền và Swagger
-
-MiniSupermarket.WinForms/
-
-FormLogin, FormCategoryManagement, FormCustomerManagement, FormProductManagement, FormUserManagement, FormPOS, FormOrderManagement và FormStatistics
-
-MiniSupermarket.WinForms/SessionManager.cs
-
-Lưu thông tin phiên đăng nhập
-
-🚀 9. Hướng dẫn Cài đặt và Khởi chạy
-
-9.1. Chuẩn bị
-
-Trên Windows, cài Visual Studio 2022 hỗ trợ .NET 8 với công cụ ASP.NET và Windows Forms, .NET 8 SDK, SQL Server Express và SSMS. Mở Mini-SuperMarket-TuGiaThinh.sln trên nhánh Buoi-3 và khôi phục các gói NuGet.
-
-9.2. Kết nối SQL Server
-
-Kiểm tra dịch vụ SQL Server (SQLEXPRESS) đang chạy. Đối chiếu phần sau trong MiniSupermarket.API/appsettings.json và giữ nguyên các mục cấu hình khác.
-
+> **Đề tài:** Nghiên cứu và Xây dựng Ứng dụng Quản lý Cửa hàng Bán lẻ sử dụng .NET Core Web API – Siêu thị Mini Rau sạch Đà Lạt Farm.
+>
+> **Môn học:** Lập trình Ứng dụng .NET Core (Mã môn: 229162).
+>
+> **Bài thực hành:** Lab 3 – Tích hợp SQL Server và Entity Framework Core Code-First (Backend & WinForms Client).
+
+---
+
+## 📖 1. Giới thiệu đề tài
+
+Siêu thị Mini Rau sạch Đà Lạt Farm là hệ thống quản lý cửa hàng bán lẻ chuyên cung cấp các sản phẩm rau sạch, rau củ, trái cây, nấm tươi và các loại nông sản đặc trưng của Đà Lạt.
+
+Hệ thống được xây dựng nhằm hỗ trợ nhân viên và quản trị viên thực hiện các nghiệp vụ quản lý cửa hàng một cách thuận tiện, chính xác và hiệu quả.
+
+Các chức năng chính của hệ thống bao gồm:
+
+- Đăng nhập và phân quyền người dùng.
+- Quản lý nhóm hàng.
+- Quản lý sản phẩm.
+- Quản lý số lượng tồn kho.
+- Quản lý khách hàng thành viên.
+- Quản lý tài khoản nhân viên.
+- Bán hàng tại quầy (POS).
+- Quản lý hóa đơn bán hàng.
+- Quản lý chi tiết hóa đơn.
+- Thống kê doanh thu.
+
+Trong Lab 3, hệ thống được nâng cấp từ mô hình lưu trữ dữ liệu tạm thời trên bộ nhớ RAM (In-Memory Data) sang lưu trữ dữ liệu trên SQL Server thông qua Entity Framework Core theo phương pháp Code-First.
+
+Hệ thống kế thừa chức năng xác thực JWT Authentication và Authorization đã xây dựng ở Lab 2, đồng thời mở rộng các nghiệp vụ quản lý bán hàng thực tế.
+
+---
+
+## 🏗️ 2. Mô hình Kiến trúc Hệ thống (Client - Server)
+
+Dự án được tổ chức theo mô hình Client - Server gồm 2 project độc lập trong cùng một Solution và sử dụng SQL Server để lưu trữ dữ liệu.
+
+### 2.1. MiniSupermarket.API (Backend)
+
+Dự án ASP.NET Core Web API (.NET 8.0) chịu trách nhiệm:
+
+- Cung cấp RESTful API.
+- Xử lý các nghiệp vụ của hệ thống.
+- Kết nối và truy vấn SQL Server.
+- Quản lý dữ liệu bằng Entity Framework Core.
+- Xác thực người dùng bằng JWT.
+- Phân quyền Admin và Cashier.
+- Kiểm tra tính hợp lệ của dữ liệu.
+- Xử lý giao dịch bán hàng.
+- Quản lý số lượng tồn kho.
+- Thống kê doanh thu.
+
+### 2.2. MiniSupermarket.WinForms (Frontend Client)
+
+Ứng dụng Windows Forms (.NET 8.0) chịu trách nhiệm:
+
+- Cung cấp giao diện tương tác với người dùng.
+- Đăng nhập hệ thống.
+- Gửi yêu cầu đến Web API thông qua HttpClient.
+- Đính kèm JWT Token vào HTTP Header.
+- Hiển thị dữ liệu lên DataGridView.
+- Thực hiện các thao tác thêm, sửa, xóa và tìm kiếm.
+- Hỗ trợ bán hàng tại quầy.
+- Hiển thị thông tin hóa đơn.
+- Hiển thị thống kê doanh thu.
+
+### 2.3. SQL Server (Database)
+
+Cơ sở dữ liệu SQL Server chịu trách nhiệm:
+
+- Lưu trữ dữ liệu của hệ thống.
+- Quản lý quan hệ giữa các bảng.
+- Đảm bảo tính toàn vẹn dữ liệu.
+- Quản lý khóa chính và khóa ngoại.
+- Đảm bảo dữ liệu được lưu trữ sau khi đóng ứng dụng.
+
+### 2.4. Luồng hoạt động của hệ thống
+
+1. Người dùng mở ứng dụng WinForms.
+2. Người dùng nhập tài khoản và mật khẩu tại FormLogin.
+3. WinForms gửi yêu cầu đăng nhập đến AuthController.
+4. Backend truy vấn thông tin tài khoản trong SQL Server.
+5. Backend kiểm tra mật khẩu đã băm và trạng thái tài khoản.
+6. Backend cấp JWT Token nếu đăng nhập thành công.
+7. SessionManager lưu JWT Token và vai trò người dùng.
+8. Người dùng thực hiện các chức năng quản lý trên WinForms.
+9. WinForms gửi HTTP Request kèm Bearer Token đến Web API.
+10. Backend xác thực Token và kiểm tra quyền truy cập.
+11. Entity Framework Core thực hiện truy vấn SQL Server.
+12. Backend trả kết quả dưới dạng JSON.
+13. WinForms tiếp nhận và hiển thị dữ liệu cho người dùng.
+
+---
+
+## 🛠️ 3. Công nghệ và Công cụ Sử dụng
+
+| Công nghệ | Mô tả |
+|---|---|
+| C# | Ngôn ngữ lập trình chính |
+| .NET 8.0 | Nền tảng phát triển ứng dụng |
+| ASP.NET Core Web API | Xây dựng Backend RESTful API |
+| Windows Forms | Xây dựng giao diện người dùng |
+| SQL Server Express | Hệ quản trị cơ sở dữ liệu |
+| Entity Framework Core | Ánh xạ đối tượng và cơ sở dữ liệu |
+| Code-First | Xây dựng cơ sở dữ liệu từ Model |
+| EF Core Migrations | Quản lý phiên bản cơ sở dữ liệu |
+| LINQ | Truy vấn và xử lý dữ liệu |
+| JWT Authentication | Xác thực người dùng |
+| Authorization | Phân quyền người dùng |
+| PasswordHasher | Băm và xác minh mật khẩu |
+| HttpClient | Giao tiếp giữa WinForms và Web API |
+| System.Net.Http.Json | Gửi và nhận dữ liệu JSON |
+| DataGridView | Hiển thị danh sách dữ liệu |
+| Swagger UI | Kiểm thử RESTful API |
+| SQL Server Management Studio | Quản trị cơ sở dữ liệu |
+| Visual Studio 2022 | Môi trường phát triển |
+| Git và GitHub | Quản lý phiên bản mã nguồn |
+
+### Các thư viện NuGet sử dụng
+
+| Thư viện | Phiên bản |
+|---|---|
+| Microsoft.EntityFrameworkCore.SqlServer | 8.0.28 |
+| Microsoft.EntityFrameworkCore.Tools | 8.0.28 |
+| Microsoft.EntityFrameworkCore.Design | 8.0.28 |
+| Microsoft.AspNetCore.Authentication.JwtBearer | 8.0.28 |
+| System.IdentityModel.Tokens.Jwt | 8.25.0 |
+| Swashbuckle.AspNetCore | 6.6.2 |
+
+---
+
+## 🗄️ 4. Thiết kế Cơ sở dữ liệu
+
+- **Database:** DaLatFarmDbV2.
+- **Database Server:** localhost\SQLEXPRESS.
+- **Hệ quản trị:** Microsoft SQL Server Express.
+- **Phương pháp:** Entity Framework Core Code-First.
+- **Số lượng bảng nghiệp vụ:** 6 bảng.
+
+### 4.1. Bảng Categories – Quản lý nhóm hàng
+
+| Tên trường | Kiểu dữ liệu | Mô tả |
+|---|---|---|
+| CategoryId | INT | Khóa chính, tự động tăng |
+| CategoryName | NVARCHAR | Tên nhóm hàng |
+| Description | NVARCHAR | Mô tả nhóm hàng |
+
+Dữ liệu mẫu gồm các nhóm hàng đặc trưng của siêu thị Đà Lạt Farm như:
+
+- Rau ăn lá.
+- Rau củ.
+- Trái cây Đà Lạt.
+- Nấm tươi.
+- Rau gia vị.
+- Các nhóm nông sản khác.
+
+### 4.2. Bảng Products – Quản lý sản phẩm
+
+| Tên trường | Kiểu dữ liệu | Mô tả |
+|---|---|---|
+| ProductId | INT | Khóa chính, tự động tăng |
+| Barcode | NVARCHAR(50) | Mã vạch sản phẩm |
+| ProductName | NVARCHAR(150) | Tên sản phẩm |
+| Price | DECIMAL(18,2) | Đơn giá bán |
+| StockQuantity | INT | Số lượng tồn kho |
+| CategoryId | INT | Khóa ngoại liên kết Categories |
+
+Bảng Products lưu trữ thông tin sản phẩm, giá bán, mã vạch, số lượng tồn kho và nhóm hàng tương ứng.
+
+### 4.3. Bảng Customers – Quản lý khách hàng
+
+| Tên trường | Kiểu dữ liệu | Mô tả |
+|---|---|---|
+| CustomerId | INT | Khóa chính, tự động tăng |
+| CustomerName | NVARCHAR(100) | Họ tên khách hàng |
+| PhoneNumber | VARCHAR(15) | Số điện thoại |
+| Address | NVARCHAR(200) | Địa chỉ khách hàng |
+| RewardPoints | INT | Điểm tích lũy, mặc định 0 |
+| MembershipRank | NVARCHAR(50) | Hạng thành viên, mặc định Chuẩn |
+
+Các hạng thành viên:
+
+- Chuẩn.
+- Bạc.
+- Vàng.
+- Bạch Kim.
+
+### Dữ liệu khách hàng mẫu theo yêu cầu Lab 3
+
+| Mã KH | Họ tên | Số điện thoại | Điểm tích lũy | Hạng thành viên |
+|---|---|---|---:|---|
+| 1 | Nguyễn Văn A | 0901122334 | 150 | Vàng |
+| 2 | Trần Thị B | 0918877665 | 50 | Bạc |
+| 3 | Lê Văn C | 0983344556 | 10 | Chuẩn |
+
+Ngoài 3 khách hàng mẫu theo yêu cầu bài thực hành, hệ thống được bổ sung dữ liệu khách hàng với địa chỉ gồm số nhà, tên đường, phường và thành phố.
+
+### 4.4. Bảng Users – Quản lý tài khoản
+
+| Tên trường | Kiểu dữ liệu | Mô tả |
+|---|---|---|
+| UserId | INT | Khóa chính, tự động tăng |
+| Username | NVARCHAR(50) | Tên đăng nhập |
+| FullName | NVARCHAR(100) | Họ tên nhân viên |
+| PasswordHash | NVARCHAR(255) | Mật khẩu đã băm |
+| Role | NVARCHAR(20) | Vai trò tài khoản |
+| IsActive | BIT | Trạng thái hoạt động |
+
+Hệ thống hỗ trợ hai vai trò chính:
+
+- Admin – Quản trị viên.
+- Cashier – Nhân viên thu ngân.
+
+Mật khẩu được băm bằng PasswordHasher trước khi lưu vào SQL Server.
+
+### 4.5. Bảng Orders – Quản lý hóa đơn
+
+| Tên trường | Kiểu dữ liệu | Mô tả |
+|---|---|---|
+| OrderId | INT | Khóa chính, tự động tăng |
+| CustomerId | INT | Khóa ngoại liên kết Customers |
+| UserId | INT | Khóa ngoại liên kết Users |
+| OrderDate | DATETIME2 | Ngày lập hóa đơn |
+| TotalAmount | DECIMAL(18,2) | Tổng tiền hóa đơn |
+| Status | NVARCHAR(50) | Trạng thái hóa đơn |
+
+Các trạng thái hóa đơn:
+
+- Đã thanh toán.
+- Đã hủy.
+
+### 4.6. Bảng OrderDetails – Quản lý chi tiết hóa đơn
+
+| Tên trường | Kiểu dữ liệu | Mô tả |
+|---|---|---|
+| OrderDetailId | INT | Khóa chính, tự động tăng |
+| OrderId | INT | Khóa ngoại liên kết Orders |
+| ProductId | INT | Khóa ngoại liên kết Products |
+| Quantity | INT | Số lượng sản phẩm |
+| UnitPrice | DECIMAL(18,2) | Đơn giá tại thời điểm bán |
+| SubTotal | DECIMAL(18,2) | Thành tiền |
+
+Công thức tính thành tiền:
+
+```text
+SubTotal = Quantity × UnitPrice
+```
+
+Công thức tính tổng tiền hóa đơn:
+
+```text
+TotalAmount = Tổng SubTotal của các sản phẩm
+```
+
+### 4.7. Quan hệ giữa các bảng
+
+| Bảng chính | Quan hệ | Bảng liên kết |
+|---|---|---|
+| Categories | 1 - N | Products |
+| Customers | 1 - N | Orders |
+| Users | 1 - N | Orders |
+| Orders | 1 - N | OrderDetails |
+| Products | 1 - N | OrderDetails |
+
+### Sơ đồ quan hệ cơ sở dữ liệu
+
+```mermaid
+erDiagram
+    Categories ||--o{ Products : contains
+    Customers ||--o{ Orders : places
+    Users ||--o{ Orders : creates
+    Orders ||--o{ OrderDetails : contains
+    Products ||--o{ OrderDetails : includes
+```
+
+### 4.8. Ràng buộc dữ liệu
+
+- Mã vạch sản phẩm không được trùng.
+- Số điện thoại khách hàng không được trùng.
+- Tên đăng nhập không được trùng.
+- Điểm tích lũy không được âm.
+- Số lượng sản phẩm mua phải lớn hơn 0.
+- Không cho phép bán vượt quá số lượng tồn kho.
+- Không cho phép xóa nhóm hàng đang chứa sản phẩm.
+- Không cho phép xóa khách hàng đã có hóa đơn.
+
+### 4.9. Entity Framework Core Migrations
+
+Hệ thống sử dụng các Migration sau để quản lý cấu trúc cơ sở dữ liệu.
+
+| STT | Migration | Chức năng |
+|---|---|---|
+| 1 | InitialCreateDatabase | Khởi tạo bảng Categories và Products |
+| 2 | AddCustomersTable | Bổ sung bảng Customers |
+| 3 | ExpandSixTables | Mở rộng hệ thống thành 6 bảng nghiệp vụ |
+| 4 | UpdateProductStock | Cập nhật dữ liệu tồn kho sản phẩm mẫu |
+
+Bảng `__EFMigrationsHistory` được Entity Framework Core tự động tạo để quản lý lịch sử Migration.
+
+---
+
+## ⚙️ 5. Các chức năng đã hoàn thành
+
+### 5.1. Đăng nhập và bảo mật JWT
+
+- Đăng nhập bằng tài khoản lưu trong SQL Server.
+- Kiểm tra tên đăng nhập và mật khẩu.
+- Kiểm tra trạng thái hoạt động của tài khoản.
+- Băm mật khẩu bằng PasswordHasher.
+- Sinh JWT Token sau khi đăng nhập thành công.
+- Lưu thông tin phiên đăng nhập bằng SessionManager.
+- Kiểm tra thời hạn JWT Token.
+- Phân quyền Admin và Cashier.
+- Lấy thông tin tài khoản đang đăng nhập.
+
+Các Form quản lý gửi JWT Token thông qua HTTP Header.
+
+```http
+Authorization: Bearer <JWT_TOKEN>
+```
+
+### 5.2. Quản lý nhóm hàng (Categories)
+
+- Hiển thị danh sách nhóm hàng.
+- Xem thông tin nhóm hàng theo ID.
+- Thêm nhóm hàng.
+- Cập nhật nhóm hàng.
+- Xóa nhóm hàng.
+- Tìm kiếm nhóm hàng theo tên.
+- Kiểm tra tên nhóm hàng trùng lặp.
+- Ngăn chặn xóa nhóm hàng đang có sản phẩm.
+- Đồng bộ dữ liệu với SQL Server.
+
+### 5.3. Quản lý khách hàng (Customers)
+
+- Hiển thị danh sách khách hàng.
+- Xem thông tin khách hàng theo ID.
+- Thêm khách hàng.
+- Cập nhật thông tin khách hàng.
+- Xóa khách hàng theo quyền Admin.
+- Tìm kiếm theo tên hoặc số điện thoại.
+- Quản lý điểm tích lũy.
+- Quản lý hạng thành viên.
+- Kiểm tra định dạng số điện thoại.
+- Kiểm tra số điện thoại trùng lặp.
+- Ngăn chặn xóa khách hàng đã có hóa đơn.
+
+### 5.4. Quản lý sản phẩm (Products)
+
+- Hiển thị danh sách sản phẩm.
+- Xem thông tin sản phẩm theo ID.
+- Thêm sản phẩm.
+- Cập nhật sản phẩm.
+- Xóa sản phẩm.
+- Tìm kiếm sản phẩm.
+- Lọc sản phẩm theo nhóm hàng.
+- Quản lý mã vạch.
+- Quản lý giá bán.
+- Quản lý số lượng tồn kho.
+- Kiểm tra sản phẩm sắp hết hàng.
+- Kiểm tra sản phẩm đã hết hàng.
+
+### 5.5. Quản lý tài khoản nhân viên (Users)
+
+- Hiển thị danh sách tài khoản.
+- Xem thông tin tài khoản.
+- Thêm tài khoản nhân viên.
+- Cập nhật thông tin tài khoản.
+- Xóa tài khoản theo điều kiện nghiệp vụ.
+- Tìm kiếm tài khoản.
+- Khóa tài khoản.
+- Mở khóa tài khoản.
+- Đặt lại mật khẩu.
+- Thay đổi mật khẩu.
+- Phân quyền Admin và Cashier.
+
+### 5.6. Bán hàng tại quầy (POS)
+
+- Lựa chọn khách hàng.
+- Tìm kiếm và lựa chọn sản phẩm.
+- Nhập số lượng sản phẩm.
+- Thêm sản phẩm vào giỏ hàng.
+- Cập nhật số lượng sản phẩm.
+- Xóa sản phẩm khỏi giỏ hàng.
+- Tính thành tiền từng sản phẩm.
+- Tính tổng tiền hóa đơn.
+- Kiểm tra số lượng tồn kho.
+- Nhập số tiền khách đưa.
+- Tính tiền thừa trả khách.
+- Thực hiện thanh toán.
+- Tạo hóa đơn và chi tiết hóa đơn.
+- Tự động cập nhật số lượng tồn kho.
+
+### 5.7. Quản lý hóa đơn (Orders)
+
+- Hiển thị danh sách hóa đơn.
+- Xem thông tin hóa đơn theo ID.
+- Xem chi tiết sản phẩm trong hóa đơn.
+- Tìm kiếm hóa đơn.
+- Lọc hóa đơn theo khách hàng.
+- Lọc hóa đơn theo nhân viên.
+- Lọc hóa đơn theo khoảng thời gian.
+- Quản lý trạng thái hóa đơn.
+- Hủy hóa đơn theo quyền Admin.
+- Hoàn lại số lượng tồn kho khi hủy hóa đơn.
+- Ngăn chặn hủy hóa đơn nhiều lần.
+
+### 5.8. Thống kê doanh thu (Statistics)
+
+- Thống kê tổng số hóa đơn.
+- Thống kê số hóa đơn đã thanh toán.
+- Thống kê số hóa đơn đã hủy.
+- Thống kê tổng doanh thu.
+- Thống kê doanh thu hôm nay.
+- Thống kê số hóa đơn hôm nay.
+- Thống kê tổng số sản phẩm đã bán.
+- Làm mới dữ liệu thống kê.
+- Hiển thị thời gian cập nhật dữ liệu gần nhất.
+- Giới hạn quyền truy cập dành cho Admin.
+
+Doanh thu được tính dựa trên các hóa đơn đã thanh toán và loại trừ các hóa đơn đã hủy.
+
+### 5.9. Tích hợp Entity Framework Core
+
+- Kết nối SQL Server thông qua Connection String.
+- Xây dựng SupermarketDbContext.
+- Khai báo các DbSet tương ứng với 6 bảng.
+- Cấu hình khóa chính và khóa ngoại.
+- Cấu hình quan hệ giữa các bảng.
+- Sử dụng Data Annotations.
+- Sử dụng Fluent API.
+- Sử dụng EF Core Code-First và Migrations.
+- Khởi tạo dữ liệu mẫu bằng HasData().
+- Truy vấn dữ liệu bằng LINQ.
+- Sử dụng async/await để xử lý bất đồng bộ.
+- Sử dụng AsNoTracking() cho các truy vấn chỉ đọc.
+- Lưu thay đổi bằng SaveChangesAsync().
+
+### 5.10. Quản lý giao dịch (Transaction)
+
+Hệ thống sử dụng Transaction để đảm bảo tính nhất quán dữ liệu trong quá trình thanh toán và hủy hóa đơn.
+
+**Khi thanh toán:**
+
+1. Kiểm tra thông tin khách hàng.
+2. Kiểm tra thông tin sản phẩm.
+3. Kiểm tra số lượng tồn kho.
+4. Lấy đơn giá sản phẩm từ cơ sở dữ liệu.
+5. Tính tổng tiền.
+6. Tạo hóa đơn.
+7. Tạo chi tiết hóa đơn.
+8. Trừ số lượng tồn kho.
+9. Hoàn tất giao dịch.
+
+**Khi hủy hóa đơn:**
+
+1. Kiểm tra quyền Admin.
+2. Kiểm tra hóa đơn tồn tại.
+3. Kiểm tra trạng thái hóa đơn.
+4. Hoàn lại số lượng tồn kho.
+5. Cập nhật trạng thái thành Đã hủy.
+6. Hoàn tất giao dịch.
+
+Nếu xảy ra lỗi trong quá trình xử lý giao dịch, các thay đổi chưa được xác nhận sẽ được hoàn tác để đảm bảo tính toàn vẹn dữ liệu.
+
+---
+
+## 🔐 6. Phân quyền Người dùng
+
+Hệ thống được phân chia thành hai vai trò chính là Admin và Cashier.
+
+| Chức năng | Admin | Cashier |
+|---|:---:|:---:|
+| Đăng nhập hệ thống | ✅ | ✅ |
+| Xem thông tin cá nhân | ✅ | ✅ |
+| Quản lý nhóm hàng | ✅ | ✅ |
+| Xem danh sách khách hàng | ✅ | ✅ |
+| Thêm khách hàng | ✅ | ✅ |
+| Cập nhật khách hàng | ✅ | ✅ |
+| Tìm kiếm khách hàng | ✅ | ✅ |
+| Xóa khách hàng | ✅ | ❌ |
+| Xem danh sách sản phẩm | ✅ | ✅ |
+| Tìm kiếm sản phẩm | ✅ | ✅ |
+| Kiểm tra tồn kho | ✅ | ✅ |
+| Thêm sản phẩm | ✅ | ❌ |
+| Cập nhật sản phẩm | ✅ | ❌ |
+| Xóa sản phẩm | ✅ | ❌ |
+| Quản lý tài khoản nhân viên | ✅ | ❌ |
+| Khóa và mở khóa tài khoản | ✅ | ❌ |
+| Đặt lại mật khẩu nhân viên | ✅ | ❌ |
+| Thay đổi mật khẩu cá nhân | ✅ | ✅ |
+| Bán hàng tại quầy POS | ✅ | ✅ |
+| Tạo hóa đơn | ✅ | ✅ |
+| Xem danh sách hóa đơn | ✅ | ✅ |
+| Xem chi tiết hóa đơn | ✅ | ✅ |
+| Tìm kiếm hóa đơn | ✅ | ✅ |
+| Lọc hóa đơn theo nhân viên | ✅ | ❌ |
+| Hủy hóa đơn | ✅ | ❌ |
+| Thống kê doanh thu | ✅ | ❌ |
+
+**Lưu ý:** Quyền truy cập được kiểm tra tại Backend thông qua JWT Authentication và Authorization. Việc ẩn hoặc vô hiệu hóa các nút trên WinForms là lớp kiểm soát giao diện bổ sung.
+
+### Tài khoản kiểm thử
+
+| Tên đăng nhập | Mật khẩu mẫu | Vai trò |
+|---|---|---|
+| admin | 123456 | Admin |
+| cashier | 123456 | Cashier |
+| cashier03 | 123456 | Cashier |
+| cashier04 | 123456 | Cashier |
+| cashier05 | 123456 | Cashier |
+| cashier06 | 123456 | Cashier |
+| cashier07 | 123456 | Cashier |
+| cashier08 | 123456 | Cashier |
+| cashier09 | 123456 | Cashier |
+| cashier10 | 123456 | Cashier |
+| cashier11 | 123456 | Cashier |
+| cashier12 | 123456 | Cashier |
+| cashier13 | 123456 | Cashier |
+| cashier14 | 123456 | Cashier |
+| cashier15 | 123456 | Cashier |
+
+Mật khẩu mẫu chỉ sử dụng trong môi trường thực hành Development. Mật khẩu được băm trước khi lưu vào SQL Server.
+
+---
+
+## 🌐 7. Danh sách RESTful API
+
+### 7.1. Authentication API
+
+| Phương thức | Endpoint | Chức năng |
+|---|---|---|
+| POST | `/api/Auth/login` | Đăng nhập và cấp JWT Token |
+| GET | `/api/Auth/profile` | Lấy thông tin tài khoản hiện tại |
+
+### 7.2. Categories API
+
+| Phương thức | Endpoint | Chức năng |
+|---|---|---|
+| GET | `/api/Categories` | Lấy danh sách nhóm hàng |
+| GET | `/api/Categories/{id}` | Lấy nhóm hàng theo ID |
+| GET | `/api/Categories/search?keyword=` | Tìm kiếm nhóm hàng |
+| POST | `/api/Categories` | Thêm nhóm hàng |
+| PUT | `/api/Categories/{id}` | Cập nhật nhóm hàng |
+| DELETE | `/api/Categories/{id}` | Xóa nhóm hàng |
+| GET | `/api/Categories/admin-dashboard` | Kiểm tra quyền Admin |
+| GET | `/api/Categories/staff-pos` | Kiểm tra quyền nhân viên |
+
+### 7.3. Customers API
+
+| Phương thức | Endpoint | Chức năng |
+|---|---|---|
+| GET | `/api/Customers` | Lấy danh sách khách hàng |
+| GET | `/api/Customers/{id}` | Lấy khách hàng theo ID |
+| GET | `/api/Customers/search?keyword=` | Tìm theo tên hoặc số điện thoại |
+| POST | `/api/Customers` | Thêm khách hàng |
+| PUT | `/api/Customers/{id}` | Cập nhật khách hàng |
+| DELETE | `/api/Customers/{id}` | Xóa khách hàng |
+
+### 7.4. Products API
+
+| Phương thức | Endpoint | Chức năng |
+|---|---|---|
+| GET | `/api/Products` | Lấy danh sách sản phẩm |
+| GET | `/api/Products/{id}` | Lấy sản phẩm theo ID |
+| GET | `/api/Products/search?keyword=` | Tìm kiếm sản phẩm |
+| GET | `/api/Products/category/{categoryId}` | Lọc theo nhóm hàng |
+| POST | `/api/Products` | Thêm sản phẩm |
+| PUT | `/api/Products/{id}` | Cập nhật sản phẩm |
+| DELETE | `/api/Products/{id}` | Xóa sản phẩm |
+| GET | `/api/Products/out-of-stock` | Danh sách sản phẩm hết hàng |
+| GET | `/api/Products/low-stock?threshold=10` | Danh sách sản phẩm sắp hết hàng |
+
+### 7.5. Users API
+
+| Phương thức | Endpoint | Chức năng |
+|---|---|---|
+| GET | `/api/Users` | Lấy danh sách tài khoản |
+| GET | `/api/Users/{id}` | Lấy tài khoản theo ID |
+| GET | `/api/Users/search?keyword=` | Tìm kiếm tài khoản |
+| POST | `/api/Users` | Thêm tài khoản |
+| PUT | `/api/Users/{id}` | Cập nhật tài khoản |
+| DELETE | `/api/Users/{id}` | Xóa tài khoản |
+| PATCH | `/api/Users/{id}/lock` | Khóa tài khoản |
+| PATCH | `/api/Users/{id}/unlock` | Mở khóa tài khoản |
+| PUT | `/api/Users/{id}/reset-password` | Đặt lại mật khẩu |
+| PUT | `/api/Users/change-password` | Thay đổi mật khẩu cá nhân |
+
+### 7.6. Orders API
+
+| Phương thức | Endpoint | Chức năng |
+|---|---|---|
+| GET | `/api/Orders` | Lấy danh sách hóa đơn |
+| GET | `/api/Orders/{id}` | Lấy hóa đơn theo ID |
+| GET | `/api/Orders/{id}/details` | Xem chi tiết hóa đơn |
+| GET | `/api/Orders/search?keyword=` | Tìm kiếm hóa đơn |
+| GET | `/api/Orders/customer/{customerId}` | Lọc theo khách hàng |
+| GET | `/api/Orders/user/{userId}` | Lọc theo nhân viên |
+| GET | `/api/Orders/filter-date` | Lọc theo khoảng thời gian |
+| POST | `/api/Orders` | Tạo hóa đơn bán hàng |
+| PATCH | `/api/Orders/{id}/cancel` | Hủy hóa đơn và hoàn tồn kho |
+| GET | `/api/Orders/statistics` | Thống kê doanh thu |
+
+---
+
+## 📂 8. Cấu trúc Solution
+
+```text
+Mini-SuperMarket-TuGiaThinh/
+│
+├── MiniSupermarket.API/
+│   │
+│   ├── Controllers/
+│   │   ├── AuthController.cs
+│   │   ├── CategoriesController.cs
+│   │   ├── CustomersController.cs
+│   │   ├── ProductsController.cs
+│   │   ├── UsersController.cs
+│   │   └── OrdersController.cs
+│   │
+│   ├── Models/
+│   │   ├── Category.cs
+│   │   ├── Customer.cs
+│   │   ├── Product.cs
+│   │   ├── User.cs
+│   │   ├── Order.cs
+│   │   └── OrderDetail.cs
+│   │
+│   ├── Data/
+│   │   └── SupermarketDbContext.cs
+│   │
+│   ├── Migrations/
+│   │   ├── 20261212075028_InitialCreateDatabase.cs
+│   │   ├── 20261212080301_AddCustomersTable.cs
+│   │   ├── 20261212091951_ExpandSixTables.cs
+│   │   ├── 20261218011137_UpdateProductStock.cs
+│   │   └── SupermarketDbContextModelSnapshot.cs
+│   │
+│   ├── Properties/
+│   │   └── launchSettings.json
+│   │
+│   ├── appsettings.json
+│   ├── Program.cs
+│   └── MiniSupermarket.API.csproj
+│
+├── MiniSupermarket.WinForms/
+│   │
+│   ├── FormLogin.cs
+│   ├── FormCategoryManagement.cs
+│   ├── FormCustomerManagement.cs
+│   ├── FormProductManagement.cs
+│   ├── FormUserManagement.cs
+│   ├── FormPOS.cs
+│   ├── FormOrderManagement.cs
+│   ├── FormStatistics.cs
+│   ├── ApiClientService.cs
+│   ├── SessionManager.cs
+│   ├── Program.cs
+│   └── MiniSupermarket.WinForms.csproj
+│
+├── Mini-SuperMarket-TuGiaThinh.sln
+├── .gitignore
+└── README.md
+```
+
+---
+
+## 🚀 9. Hướng dẫn Cài đặt và Khởi chạy
+
+### 9.1. Yêu cầu môi trường
+
+- Windows 10 hoặc Windows 11.
+- Visual Studio 2022.
+- .NET 8.0 SDK.
+- SQL Server Express.
+- SQL Server Management Studio (SSMS).
+- ASP.NET and web development.
+- .NET desktop development.
+
+### 9.2. Tải mã nguồn từ GitHub
+
+```bash
+git clone -b Buoi-3 https://github.com/tugiathinh9999-byte/Mini-SuperMarket-TuGiaThinh.git
+```
+
+Di chuyển vào thư mục dự án.
+
+```bash
+cd Mini-SuperMarket-TuGiaThinh
+```
+
+Khôi phục các thư viện NuGet.
+
+```bash
+dotnet restore
+```
+
+### 9.3. Cấu hình kết nối SQL Server
+
+Mở tệp:
+
+```text
+MiniSupermarket.API/appsettings.json
+```
+
+Kiểm tra phần ConnectionStrings và giữ nguyên các cấu hình khác.
+
+```json
 {
   "ConnectionStrings": {
     "DefaultConnection": "Server=localhost\\SQLEXPRESS;Database=DaLatFarmDbV2;Trusted_Connection=True;TrustServerCertificate=True;"
   }
 }
+```
 
-Nếu dùng instance khác, hãy điều chỉnh cả điều kiện isLabDatabase trong Program.cs trước khi khởi tạo tài khoản mẫu. Chỉ áp dụng cho cơ sở dữ liệu thực hành.
+Thông tin kết nối:
 
-API cần khóa ký JwtSettings:Secret. Nên đặt khóa riêng bằng User Secrets hoặc biến môi trường JwtSettings__Secret và loại bỏ khóa thật khỏi mã nguồn trước khi chia sẻ. Thay khóa nếu đã công khai.
+| Thuộc tính | Giá trị |
+|---|---|
+| Server | localhost\SQLEXPRESS |
+| Database | DaLatFarmDbV2 |
+| Authentication | Windows Authentication |
+| TrustServerCertificate | True |
 
-9.3. Áp dụng migration
+Nếu sử dụng SQL Server Instance khác, cần cập nhật chuỗi kết nối và điều kiện kiểm tra cơ sở dữ liệu thực hành trong Program.cs.
 
-Trong Visual Studio, mở Tools → NuGet Package Manager → Package Manager Console. Chạy lần lượt tại dấu nhắc PM>.
+Khóa bí mật JWT được đọc từ cấu hình `JwtSettings:Secret`. Nên sử dụng User Secrets hoặc biến môi trường để quản lý khóa bí mật khi triển khai và không công khai khóa thật lên GitHub.
 
+### 9.4. Khởi tạo cơ sở dữ liệu
+
+Mở Visual Studio và mở tệp Solution.
+
+```text
+Mini-SuperMarket-TuGiaThinh.sln
+```
+
+Chọn:
+
+**Tools → NuGet Package Manager → Package Manager Console**
+
+Thực hiện lệnh cập nhật cơ sở dữ liệu.
+
+```powershell
 Update-Database -Project MiniSupermarket.API -StartupProject MiniSupermarket.API
+```
+
+Kiểm tra danh sách Migration.
+
+```powershell
 Get-Migration -Project MiniSupermarket.API -StartupProject MiniSupermarket.API
+```
 
-Kiểm tra cột Applied của cả bốn migration. Khi dùng source có sẵn, không cần tạo lại các migration này.
+Kết quả mong đợi:
 
-Migration
+| Migration | Applied |
+|---|:---:|
+| InitialCreateDatabase | True |
+| AddCustomersTable | True |
+| ExpandSixTables | True |
+| UpdateProductStock | True |
 
-Mục đích
+Entity Framework Core sẽ áp dụng các Migration có sẵn và tạo cơ sở dữ liệu DaLatFarmDbV2 nếu chưa tồn tại.
 
-InitialCreateDatabase
+Không cần tạo lại các Migration đã có trong mã nguồn.
 
-Tạo nhóm hàng và sản phẩm
+### 9.5. Khởi chạy Backend và Frontend bằng Visual Studio
 
-AddCustomersTable
+1. Mở tệp Solution bằng Visual Studio.
+2. Nhấp chuột phải vào tên Solution.
+3. Chọn Properties.
+4. Chọn Startup Project.
+5. Chọn Multiple startup projects.
+6. Thiết lập Action của hai project thành Start.
+   - MiniSupermarket.API → Start.
+   - MiniSupermarket.WinForms → Start.
+7. Chọn Apply và OK.
+8. Nhấn F5 để khởi chạy hệ thống.
+9. Chờ Web API khởi động hoàn tất trước khi đăng nhập.
 
-Bổ sung bảng khách hàng
+### 9.6. Khởi chạy bằng Command Prompt
 
-ExpandSixTables
+Mở CMD tại thư mục chứa Solution.
 
-Mở rộng mô hình lên sáu bảng nghiệp vụ
+**Khởi chạy Web API**
 
-UpdateProductStock
-
-Cập nhật tồn kho mẫu
-
-9.4. Khởi chạy
-
-Trong CMD tại thư mục chứa solution, chạy API trước.
-
+```cmd
 dotnet run --project MiniSupermarket.API --launch-profile https
+```
 
-Giữ cửa sổ này mở. Khi API lắng nghe tại https://localhost:7267, truy cập Swagger UI. Mở CMD thứ hai tại cùng thư mục và chạy WinForms.
+Giữ cửa sổ CMD đang chạy Backend.
 
+**Khởi chạy WinForms**
+
+Mở cửa sổ CMD thứ hai tại thư mục chứa Solution.
+
+```cmd
 dotnet run --project MiniSupermarket.WinForms
+```
 
-Trong Visual Studio, bạn cũng có thể đặt cả hai project thành Start trong Multiple startup projects. Chờ API sẵn sàng trước khi đăng nhập. Nếu gặp lỗi từ chối kết nối, kiểm tra cửa sổ API và cổng HTTPS 7267.
+### 9.7. Thông tin kết nối API
 
-🧪 10. Kiểm thử Hệ thống
+| Dịch vụ | Đường dẫn |
+|---|---|
+| HTTPS | https://localhost:7267 |
+| HTTP | http://localhost:5216 |
+| Swagger UI | https://localhost:7267/swagger/index.html |
+| API Base URL | https://localhost:7267/api/ |
 
-10.1. Swagger và phân quyền
+WinForms sử dụng HTTPS cổng 7267 để giao tiếp với Backend.
 
-Dùng POST /api/Auth/login với tài khoản mẫu ở mục 6.
+### 9.8. Khởi tạo mật khẩu tài khoản mẫu
 
-Chọn Authorize, dán giá trị token và xác nhận. Swagger tự thêm tiền tố Bearer.
+Khi chạy Web API trong môi trường Development, hệ thống kiểm tra các tài khoản mẫu chưa có mật khẩu trong cơ sở dữ liệu thực hành.
 
-Thử lấy danh sách, xem theo mã, thêm, tìm, sửa và xóa nhóm hàng và khách hàng thử nghiệm. Dùng tên và số điện thoại chưa có trong hệ thống.
+Hệ thống thực hiện:
 
-Gọi GET /api/Orders/statistics với Admin, Cashier và khi chưa đăng nhập. Kết quả mong đợi lần lượt là HTTP 200, 403 và 401.
+1. Kết nối SQL Server.
+2. Kiểm tra cơ sở dữ liệu DaLatFarmDbV2 trên localhost\SQLEXPRESS.
+3. Tìm các tài khoản mẫu chưa có mật khẩu.
+4. Băm mật khẩu mẫu bằng PasswordHasher.
+5. Lưu giá trị PasswordHash vào SQL Server.
 
-10.2. WinForms và SQL Server
+Mật khẩu mặc định của tài khoản mẫu là `123456`.
 
-Thêm một nhóm hàng và một khách hàng thử nghiệm trên WinForms. Sửa thông tin, tìm lại rồi đóng và mở lại cả API lẫn WinForms. Đối chiếu dữ liệu bằng SSMS.
+---
 
-USE [DaLatFarmDbV2];
-SELECT CategoryId, CategoryName, Description FROM dbo.Categories ORDER BY CategoryId DESC;
-SELECT CustomerId, CustomerName, PhoneNumber, Address, RewardPoints, MembershipRank
-FROM dbo.Customers ORDER BY CustomerId DESC;
-SELECT ProductId, ProductName, StockQuantity FROM dbo.Products ORDER BY ProductId;
-SELECT OrderId, CustomerId, UserId, OrderDate, TotalAmount, Status
-FROM dbo.Orders ORDER BY OrderId DESC;
-SELECT OrderId, ProductId, Quantity, UnitPrice, SubTotal
-FROM dbo.OrderDetails ORDER BY OrderId DESC;
+## 🧪 10. Kiểm thử Hệ thống
 
-Dùng Admin xóa hai bản ghi thử chưa liên kết với sản phẩm hoặc hóa đơn. Chạy lại truy vấn để kiểm tra kết quả.
+### 10.1. Kiểm thử đăng nhập trên Swagger
 
-10.3. Bán hàng và hoàn kho
+Truy cập:
 
-Ghi lại tồn kho của một sản phẩm còn ít nhất 2 đơn vị. Bán 2 đơn vị qua POS và kiểm tra tồn kho giảm 2. Dùng Admin hủy chính hóa đơn vừa tạo. Kiểm tra tồn kho trở về mức ban đầu, doanh thu loại trừ hóa đơn đã hủy và thao tác hủy lần hai không làm tăng tồn kho.
+https://localhost:7267/swagger/index.html
 
-✅ 11. Kết quả đạt được
+Chọn API:
 
-Ứng dụng đã tích hợp SQL Server với EF Core Code-First cho nhóm hàng và khách hàng. WinForms gọi API có xác thực JWT để quản lý dữ liệu, bán hàng và xem thống kê.
+```http
+POST /api/Auth/login
+```
 
-Trong lần thử POS ngày 18/12/2026, hai ảnh thống kê trước và sau thanh toán ghi nhận các thay đổi sau.
+Nhập thông tin tài khoản.
 
-Chỉ tiêu
+```json
+{
+  "username": "admin",
+  "password": "123456"
+}
+```
 
-Trước
+Nhấn Execute để nhận JWT Token.
 
-Sau
+Sau đó:
 
-Tổng hóa đơn
+1. Sao chép giá trị Token.
+2. Nhấn nút Authorize.
+3. Dán JWT Token vào ô nhập.
+4. Nhấn Authorize.
+5. Nhấn Close.
+6. Thực hiện kiểm thử các API được bảo vệ.
 
-16
+### 10.2. Kiểm thử xác thực và phân quyền
 
-17
+| STT | Nội dung kiểm thử | Kết quả mong đợi |
+|---|---|---|
+| 1 | Đăng nhập đúng tài khoản | 200 OK |
+| 2 | Đăng nhập sai mật khẩu | 401 Unauthorized |
+| 3 | Truy cập API được bảo vệ khi chưa có Token | 401 Unauthorized |
+| 4 | Truy cập bằng Token hết hạn | 401 Unauthorized |
+| 5 | Cashier xóa khách hàng | 403 Forbidden |
+| 6 | Cashier quản lý tài khoản nhân viên | 403 Forbidden |
+| 7 | Cashier hủy hóa đơn | 403 Forbidden |
+| 8 | Cashier xem thống kê doanh thu | 403 Forbidden |
+| 9 | Admin xem thống kê doanh thu | 200 OK |
 
-Đã thanh toán
+### 10.3. Kiểm thử quản lý nhóm hàng
 
-15
+- Lấy danh sách nhóm hàng.
+- Thêm nhóm hàng mới.
+- Cập nhật thông tin nhóm hàng.
+- Tìm kiếm nhóm hàng theo tên.
+- Kiểm tra thêm trùng tên nhóm hàng.
+- Xóa nhóm hàng chưa có sản phẩm.
+- Kiểm tra trường hợp xóa nhóm hàng đang chứa sản phẩm.
+- Đối chiếu dữ liệu với SQL Server.
 
-16
+### 10.4. Kiểm thử quản lý khách hàng
 
-Đã hủy
+- Lấy danh sách khách hàng.
+- Thêm khách hàng mới.
+- Cập nhật thông tin khách hàng.
+- Tìm kiếm khách hàng theo tên.
+- Tìm kiếm khách hàng theo số điện thoại.
+- Kiểm tra số điện thoại trùng lặp.
+- Kiểm tra hạng thành viên.
+- Xóa khách hàng chưa có hóa đơn bằng tài khoản Admin.
+- Kiểm tra quyền xóa bằng tài khoản Cashier.
+- Đối chiếu dữ liệu với SQL Server.
 
-1
+### 10.5. Kiểm thử quản lý sản phẩm
 
-1
+- Thêm sản phẩm mới.
+- Cập nhật giá bán.
+- Cập nhật số lượng tồn kho.
+- Kiểm tra mã vạch trùng lặp.
+- Tìm kiếm sản phẩm.
+- Lọc sản phẩm theo nhóm hàng.
+- Kiểm tra sản phẩm hết hàng.
+- Kiểm tra sản phẩm sắp hết hàng.
 
-Tổng doanh thu
+### 10.6. Kiểm thử bán hàng POS
 
-2.201.000 đ
+1. Đăng nhập bằng tài khoản Admin hoặc Cashier.
+2. Mở giao diện bán hàng POS.
+3. Chọn khách hàng.
+4. Chọn sản phẩm.
+5. Nhập số lượng sản phẩm.
+6. Thêm sản phẩm vào giỏ hàng.
+7. Kiểm tra tổng tiền.
+8. Nhập số tiền khách đưa.
+9. Thực hiện thanh toán.
+10. Kiểm tra hóa đơn vừa tạo.
+11. Kiểm tra số lượng tồn kho sau khi thanh toán.
+12. Kiểm tra doanh thu sau khi bán hàng.
 
-2.251.000 đ
+### 10.7. Kiểm thử hủy hóa đơn
 
-Doanh thu trong ngày
+1. Đăng nhập bằng tài khoản Admin.
+2. Mở giao diện quản lý hóa đơn.
+3. Chọn hóa đơn thử nghiệm đã thanh toán.
+4. Thực hiện hủy hóa đơn.
+5. Kiểm tra trạng thái Đã hủy.
+6. Kiểm tra số lượng tồn kho được hoàn lại.
+7. Kiểm tra doanh thu sau khi hủy.
+8. Thử hủy lại hóa đơn để kiểm tra xử lý trùng lặp.
 
-0 đ
+### 10.8. Kiểm thử trên SQL Server
 
-50.000 đ
+Mở SQL Server Management Studio và thực hiện các câu lệnh sau.
 
-Hóa đơn trong ngày
+```sql
+USE DaLatFarmDbV2;
+GO
 
-0
+-- Kiểm tra danh sách nhóm hàng
+SELECT * FROM Categories
+ORDER BY CategoryId;
 
-1
+-- Kiểm tra danh sách sản phẩm
+SELECT * FROM Products
+ORDER BY ProductId;
 
-Số sản phẩm đã bán
+-- Kiểm tra danh sách khách hàng
+SELECT * FROM Customers
+ORDER BY CustomerId;
 
-45
+-- Kiểm tra danh sách tài khoản
+SELECT
+    UserId,
+    Username,
+    FullName,
+    Role,
+    IsActive,
+    CASE
+        WHEN PasswordHash IS NULL OR PasswordHash = ''
+            THEN N'Chưa có mật khẩu'
+        ELSE N'Đã có mật khẩu'
+    END AS [Trạng thái mật khẩu]
+FROM Users
+ORDER BY UserId;
 
-47
+-- Kiểm tra danh sách hóa đơn
+SELECT * FROM Orders
+ORDER BY OrderId DESC;
 
-Đây là số liệu của lần thử trên máy thực hành. Để xác nhận biến động tồn kho, thực hiện kiểm tra riêng ở mục 10.3.
+-- Kiểm tra chi tiết hóa đơn
+SELECT * FROM OrderDetails
+ORDER BY OrderDetailId DESC;
 
-📌 12. Định hướng Phát triển
+-- Kiểm tra lịch sử Migration
+SELECT * FROM __EFMigrationsHistory;
+```
 
-Quản lý nhà cung cấp, phiếu nhập và tồn kho theo lô.
+### 10.9. Kiểm tra tính bền vững của dữ liệu
 
-Theo dõi hạn sử dụng và cảnh báo rau củ sắp hết hạn.
+1. Thêm nhóm hàng và khách hàng mới trên WinForms.
+2. Kiểm tra dữ liệu trong SQL Server.
+3. Đóng ứng dụng WinForms.
+4. Tắt Web API.
+5. Khởi động lại Web API và WinForms.
+6. Kiểm tra dữ liệu đã thêm trước đó.
+7. Thực hiện cập nhật hoặc xóa dữ liệu thử nghiệm.
+8. Đối chiếu kết quả với SQL Server.
 
-In hóa đơn, xuất báo cáo Excel và PDF.
+Kết quả mong đợi là dữ liệu vẫn được lưu trữ đầy đủ sau khi khởi động lại hệ thống.
 
-Bổ sung chương trình khuyến mãi và biểu đồ doanh thu theo ngày, tháng, năm.
+### 10.10. Kết quả kiểm thử thống kê doanh thu thực tế
 
-👨‍💻 13. Tác giả
+Kết quả ghi nhận trong lần kiểm thử bán hàng ngày 18/12/2026 với 2 sản phẩm có tổng giá trị 50.000 đồng.
 
-Họ tên sinh viên: Từ Gia Thịnh.
+| Chỉ tiêu | Trước khi bán | Sau khi bán | Kết quả |
+|---|---:|---:|:---:|
+| Tổng hóa đơn | 16 | 17 | ✅ |
+| Hóa đơn đã thanh toán | 15 | 16 | ✅ |
+| Hóa đơn đã hủy | 1 | 1 | ✅ |
+| Tổng doanh thu | 2.201.000 đ | 2.251.000 đ | ✅ |
+| Doanh thu hôm nay | 0 đ | 50.000 đ | ✅ |
+| Hóa đơn hôm nay | 0 | 1 | ✅ |
+| Tổng sản phẩm đã bán | 45 | 47 | ✅ |
 
-Mã sinh viên: 2124110231.
+Các chỉ số thống kê được cập nhật phù hợp với giao dịch bán hàng đã thực hiện.
 
-Lớp học phần: CCQ2411G.
+---
 
-Trường: Cao đẳng Công Thương TP.HCM.
+## ✅ 11. Kết quả đạt được
 
-Đề tài: Siêu thị Mini Rau sạch Đà Lạt Farm.
+- Xây dựng thành công mô hình ứng dụng Client - Server.
+- Tích hợp SQL Server với ASP.NET Core Web API.
+- Triển khai Entity Framework Core Code-First.
+- Xây dựng cơ sở dữ liệu gồm 6 bảng nghiệp vụ.
+- Thiết lập khóa chính, khóa ngoại và quan hệ giữa các bảng.
+- Khởi tạo dữ liệu mẫu bằng HasData().
+- Quản lý cấu trúc cơ sở dữ liệu bằng Migrations.
+- Chuyển đổi dữ liệu In-Memory sang SQL Server.
+- Xây dựng chức năng CRUD nhóm hàng và khách hàng.
+- Xây dựng chức năng quản lý sản phẩm.
+- Xây dựng chức năng quản lý tài khoản nhân viên.
+- Tích hợp JWT Authentication và Authorization.
+- Băm mật khẩu bằng PasswordHasher.
+- Phân quyền Admin và Cashier.
+- Xây dựng chức năng bán hàng tại quầy POS.
+- Xây dựng chức năng quản lý hóa đơn và chi tiết hóa đơn.
+- Xây dựng chức năng quản lý tồn kho.
+- Sử dụng Transaction trong nghiệp vụ bán hàng.
+- Xây dựng chức năng thống kê doanh thu.
+- Kết nối WinForms với Web API thông qua HttpClient.
+- Hiển thị dữ liệu thông qua DataGridView.
+- Xây dựng giao diện phù hợp với đề tài Siêu thị Mini Rau sạch Đà Lạt Farm.
+
+---
+
+## 📌 12. Định hướng Phát triển
+
+Trong các giai đoạn tiếp theo, hệ thống có thể được mở rộng với các chức năng sau:
+
+- Quản lý nhà cung cấp.
+- Quản lý phiếu nhập hàng.
+- Quản lý chi tiết phiếu nhập hàng.
+- Quản lý sản phẩm theo từng lô hàng.
+- Quản lý ngày sản xuất và hạn sử dụng.
+- Cảnh báo rau củ và sản phẩm sắp hết hạn.
+- Quản lý sản phẩm hư hỏng và hao hụt.
+- Quản lý xuất xứ nông sản.
+- Quản lý chương trình khuyến mãi.
+- Tự động tích điểm khách hàng sau khi thanh toán.
+- Tự động nâng hạng thành viên.
+- Tích hợp máy quét mã vạch.
+- In hóa đơn bán hàng.
+- Xuất báo cáo Excel và PDF.
+- Thống kê doanh thu bằng biểu đồ.
+- Thống kê sản phẩm bán chạy.
+- Thống kê doanh thu theo ngày, tháng và năm.
+- Sao lưu và phục hồi cơ sở dữ liệu.
+- Nâng cấp giao diện Dashboard quản trị.
+- Tăng cường bảo mật và quản lý phiên đăng nhập.
+
+---
+
+## 👨‍💻 13. Tác giả
+
+- **Họ tên sinh viên:** Từ Gia Thịnh.
+- **Mã sinh viên:** 2124110231.
+- **Lớp học phần:** CCQ2411G.
+- **Trường:** Cao đẳng Công Thương TP.HCM.
+- **Môn học:** Lập trình Ứng dụng .NET Core.
+- **Mã môn học:** 229162.
+- **Bài thực hành:** Lab 3.
+- **Đề tài:** Nghiên cứu và Xây dựng Ứng dụng Quản lý Cửa hàng Bán lẻ sử dụng .NET Core Web API – Siêu thị Mini Rau sạch Đà Lạt Farm.
