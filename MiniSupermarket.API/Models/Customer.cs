@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace MiniSupermarket.API.Models
@@ -6,6 +6,9 @@ namespace MiniSupermarket.API.Models
     [Table("Customers")]
     public class Customer
     {
+        // Số dành riêng cho hóa đơn không có thành viên.
+        public const string GuestPhone = "0000000000";
+
         [Key]
         [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
         public int CustomerId { get; set; }

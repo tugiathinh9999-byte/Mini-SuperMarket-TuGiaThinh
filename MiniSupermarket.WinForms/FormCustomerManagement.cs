@@ -1,10 +1,22 @@
-﻿using System.Net.Http.Headers;
+using static MiniSupermarket.WinForms.UITheme;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 
 namespace MiniSupermarket.WinForms
 {
     public partial class FormCustomerManagement : Form
     {
+        private void BuildWorkspace()
+        {
+            Prepare(this, 900, 475);
+            var create = new Button();
+            var tools = Tools("khách hàng", "Tìm theo tên hoặc số điện thoại…", txtKeyword, btnSearch, create, btnLoad);
+            var fields = Inputs(("Mã khách hàng", txtCustomerId), ("Họ tên", txtCustomerName),
+                ("Số điện thoại", txtPhoneNumber), ("Địa chỉ", txtAddress),
+                ("Điểm tích lũy", txtRewardPoints), ("Hạng thành viên", cboMembershipRank));
+            Management(this, null, tools, dgvCustomers, create, btnAdd, btnUpdate, btnDelete, ClearInputs, fields, 132);
+        }
+
         public FormCustomerManagement()
         {
             InitializeComponent();
@@ -30,6 +42,7 @@ namespace MiniSupermarket.WinForms
 
             dgvCustomers.CellClick -= dgvCustomers_CellClick;
             dgvCustomers.CellClick += dgvCustomers_CellClick;
+            BuildWorkspace();
         }
 
         // Tạo HttpClient có đính kèm JWT Token
@@ -99,7 +112,7 @@ namespace MiniSupermarket.WinForms
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Lỗi quyền truy cập hoặc mất kết nối: " + ex.Message,
                     "Lỗi",
                     MessageBoxButtons.OK,
@@ -140,14 +153,14 @@ namespace MiniSupermarket.WinForms
         {
             if (string.IsNullOrWhiteSpace(txtCustomerName.Text))
             {
-                MessageBox.Show("Vui lòng nhập tên khách hàng!");
+                RetailDialog.Show("Vui lòng nhập tên khách hàng!");
                 txtCustomerName.Focus();
                 return false;
             }
 
             if (string.IsNullOrWhiteSpace(txtPhoneNumber.Text))
             {
-                MessageBox.Show("Vui lòng nhập số điện thoại!");
+                RetailDialog.Show("Vui lòng nhập số điện thoại!");
                 txtPhoneNumber.Focus();
                 return false;
             }
@@ -155,7 +168,7 @@ namespace MiniSupermarket.WinForms
             if (!int.TryParse(txtRewardPoints.Text, out int points)
                 || points < 0)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Điểm tích lũy phải là số nguyên không âm!");
 
                 txtRewardPoints.Focus();
@@ -164,7 +177,7 @@ namespace MiniSupermarket.WinForms
 
             if (cboMembershipRank.SelectedIndex < 0)
             {
-                MessageBox.Show("Vui lòng chọn hạng thành viên!");
+                RetailDialog.Show("Vui lòng chọn hạng thành viên!");
                 return false;
             }
 
@@ -195,7 +208,7 @@ namespace MiniSupermarket.WinForms
 
                 if (response.IsSuccessStatusCode)
                 {
-                    MessageBox.Show("Thêm khách hàng thành công!");
+                    RetailDialog.Show("Thêm khách hàng thành công!");
 
                     await LoadCustomersAsync();
                     ClearInputs();
@@ -203,7 +216,7 @@ namespace MiniSupermarket.WinForms
                 else if (response.StatusCode ==
                     System.Net.HttpStatusCode.Conflict)
                 {
-                    MessageBox.Show("Số điện thoại đã tồn tại!");
+                    RetailDialog.Show("Số điện thoại đã tồn tại!");
                 }
                 else
                 {
@@ -213,7 +226,7 @@ namespace MiniSupermarket.WinForms
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Lỗi: " + ex.Message);
+                RetailDialog.Show("Lỗi: " + ex.Message);
             }
         }
 
@@ -222,7 +235,7 @@ namespace MiniSupermarket.WinForms
         {
             if (!int.TryParse(txtCustomerId.Text, out int id))
             {
-                MessageBox.Show("Vui lòng chọn khách hàng cần sửa!");
+                RetailDialog.Show("Vui lòng chọn khách hàng cần sửa!");
                 return;
             }
 
@@ -248,7 +261,7 @@ namespace MiniSupermarket.WinForms
 
                 if (response.IsSuccessStatusCode)
                 {
-                    MessageBox.Show("Cập nhật khách hàng thành công!");
+                    RetailDialog.Show("Cập nhật khách hàng thành công!");
 
                     await LoadCustomersAsync();
                     ClearInputs();
@@ -256,7 +269,7 @@ namespace MiniSupermarket.WinForms
                 else if (response.StatusCode ==
                     System.Net.HttpStatusCode.Conflict)
                 {
-                    MessageBox.Show("Số điện thoại đã tồn tại!");
+                    RetailDialog.Show("Số điện thoại đã tồn tại!");
                 }
                 else
                 {
@@ -266,7 +279,7 @@ namespace MiniSupermarket.WinForms
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Lỗi: " + ex.Message);
+                RetailDialog.Show("Lỗi: " + ex.Message);
             }
         }
 
@@ -276,7 +289,7 @@ namespace MiniSupermarket.WinForms
             // Kiểm tra quyền Admin
             if (SessionManager.CurrentRole != "Admin")
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Bạn không có quyền xóa khách hàng!",
                     "Từ chối truy cập",
                     MessageBoxButtons.OK,
@@ -287,11 +300,11 @@ namespace MiniSupermarket.WinForms
 
             if (!int.TryParse(txtCustomerId.Text, out int id))
             {
-                MessageBox.Show("Vui lòng chọn khách hàng cần xóa!");
+                RetailDialog.Show("Vui lòng chọn khách hàng cần xóa!");
                 return;
             }
 
-            var confirm = MessageBox.Show(
+            var confirm = RetailDialog.Show(
                 $"Bạn có chắc muốn xóa khách hàng {txtCustomerName.Text}?",
                 "Xác nhận xóa",
                 MessageBoxButtons.YesNo,
@@ -309,7 +322,7 @@ namespace MiniSupermarket.WinForms
 
                 if (response.IsSuccessStatusCode)
                 {
-                    MessageBox.Show("Xóa khách hàng thành công!");
+                    RetailDialog.Show("Xóa khách hàng thành công!");
 
                     await LoadCustomersAsync();
                     ClearInputs();
@@ -322,7 +335,7 @@ namespace MiniSupermarket.WinForms
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Lỗi: " + ex.Message);
+                RetailDialog.Show("Lỗi: " + ex.Message);
             }
         }
 
@@ -352,12 +365,12 @@ namespace MiniSupermarket.WinForms
 
                 if (result == null || result.Count == 0)
                 {
-                    MessageBox.Show("Không tìm thấy khách hàng phù hợp!");
+                    RetailDialog.Show("Không tìm thấy khách hàng phù hợp!");
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Lỗi tìm kiếm: " + ex.Message);
+                RetailDialog.Show("Lỗi tìm kiếm: " + ex.Message);
             }
         }
 
@@ -368,20 +381,20 @@ namespace MiniSupermarket.WinForms
             if (response.StatusCode ==
                 System.Net.HttpStatusCode.Unauthorized)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Phiên đăng nhập đã hết hạn hoặc chưa đăng nhập!");
             }
             else if (response.StatusCode ==
                 System.Net.HttpStatusCode.Forbidden)
             {
-                MessageBox.Show("Bạn không có quyền thực hiện chức năng này!");
+                RetailDialog.Show("Bạn không có quyền thực hiện chức năng này!");
             }
             else if (response.StatusCode ==
                 System.Net.HttpStatusCode.BadRequest)
             {
                 string error = await response.Content.ReadAsStringAsync();
 
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Dữ liệu không hợp lệ!\n" + error,
                     "Lỗi dữ liệu",
                     MessageBoxButtons.OK,
@@ -389,7 +402,7 @@ namespace MiniSupermarket.WinForms
             }
             else
             {
-                MessageBox.Show(defaultMessage);
+                RetailDialog.Show(defaultMessage);
             }
         }
 

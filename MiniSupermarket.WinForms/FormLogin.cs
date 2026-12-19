@@ -1,4 +1,4 @@
-﻿namespace MiniSupermarket.WinForms
+namespace MiniSupermarket.WinForms
 {
     public partial class FormLogin : Form
     {
@@ -22,7 +22,7 @@
             object? sender, EventArgs e)
         {
             string username = txtUser.Text.Trim();
-            string password = txtPass.Text.Trim();
+            string password = txtPass.Text;
 
             // Kiểm tra dữ liệu nhập
             if (string.IsNullOrEmpty(username) ||
@@ -48,21 +48,23 @@
 
                 if (success)
                 {
-                    MessageBox.Show(
-                        $"Đăng nhập thành công với quyền: {SessionManager.CurrentRole}",
-                        "Thông báo",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Information);
-
-                    // Mở Form quản lý nhóm hàng
-                    using var mainForm = new FormCategoryManagement();
-
-                    this.Hide();
-
-                    mainForm.ShowDialog();
-
-                    // Đóng ứng dụng khi Form chính tắt
-                    this.Close();
+                    Hide();
+                    txtPass.Clear();
+                    try
+                    {
+                        using var shell = new FormMainShell(SessionManager.FullName);
+                        if (shell.ShowDialog() != DialogResult.OK)
+                            Close();
+                    }
+                    finally
+                    {
+                        SessionManager.Clear();
+                        if (!IsDisposed)
+                        {
+                            Show();
+                            txtPass.Focus();
+                        }
+                    }
                 }
                 else
                 {
@@ -75,6 +77,11 @@
                     txtPass.Clear();
                     txtPass.Focus();
                 }
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                txtPass.Clear();
+                MessageBox.Show(ex.Message, "Từ chối đăng nhập", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             catch (Exception ex)
             {

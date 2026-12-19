@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+using static MiniSupermarket.WinForms.UITheme;
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -24,11 +25,96 @@ namespace MiniSupermarket.WinForms
         private bool _isCheckingOut = false;
 
         // Khởi tạo Form
+        private void BuildWorkspace()
+        {
+            Prepare(this, 1050, 574);
+            Grid(dgvProducts);
+            Grid(dgvCart);
+            CartActions(dgvCart, btnDecrease, btnIncrease, btnRemove);
+            var products = Table([-100], [42, 44, 46, -100, 54],
+                Heading(lblProductTitle, "Product", "Danh sách sản phẩm"),
+                Table([-100, 115, 100], [-100], Field(txtKeyword),
+                    Style(btnSearch, "Tìm kiếm", "Search", true), Style(btnLoad, "Tải lại", "Load")),
+                Table([108, -100, 86], [-100], Caption("Nhóm hàng", 10, true),
+                    Field(cboCategory), Style(btnFilter, "Lọc")),
+                dgvProducts,
+                Table([88, 112, -100], [-100], Caption("Số lượng", 10, true),
+                    Field(nudQuantity), Style(btnAddToCart, "Thêm vào giỏ hàng", "POS", true)));
+            products.BackColor = Color.White;
+            products.Margin = new Padding(0, 0, Px(7), 0);
+            products.Padding = Gap(10);
+
+            void Amount(Label label, float size)
+            {
+                label.AutoSize = false;
+                label.Dock = DockStyle.Fill;
+                label.TextAlign = ContentAlignment.MiddleRight;
+                label.BackColor = Color.Transparent;
+                label.ForeColor = Primary;
+                label.Font = Face(size, true);
+                label.AutoEllipsis = true;
+            }
+
+            Amount(lblTotalAmount, 24);
+            Amount(lblChangeAmount, 14);
+            Amount(lblCartCount, 10);
+            txtCash.TextAlign = HorizontalAlignment.Right;
+            txtCustomerPhone.PlaceholderText = "Nhập SĐT rồi nhấn Enter";
+            var guest = Style(new Button(), "Khách vãng lai");
+            guest.Click += (_, _) =>
+            {
+                if (_isCheckingOut || _lookingUp) return;
+                txtCustomerPhone.Clear();
+                if (cboCustomer.Items.Count > 0) cboCustomer.SelectedIndex = 0;
+            };
+            var checkout = Style(btnCheckout, "THANH TOÁN (F9)", "Money", true);
+            checkout.Font = Face(13, true);
+            var cart = Table([-100], [46, 40, 38, -100, 42, 26, 48, 40, 34, 56],
+                Table([-100, 157], [-100], Heading(lblCartTitle, "POS", "Giỏ hàng"),
+                    Style(btnClearCart, "Xóa giỏ hàng", "Delete", danger: true)),
+                Table([104, -100, 139], [-100], Caption("Điện thoại", 10, true), Field(txtCustomerPhone), guest),
+                Table([104, -100], [-100], Caption("Khách hàng", 10, true), Field(cboCustomer)),
+                dgvCart,
+                Table([-33, -33, -34], [-100], Style(btnDecrease, "−  Giảm"),
+                    Style(btnIncrease, "+  Tăng"), Style(btnRemove, "Xóa dòng", "Delete", danger: true)),
+                lblCartCount,
+                Table([160, -100], [-100], Caption("Tổng thanh toán", 11, true), lblTotalAmount),
+                Table([155, -100], [-100], Caption("Tiền khách đưa", 10, true), Field(txtCash)),
+                Table([135, -100], [-100], Caption("Tiền thừa", 10, true), lblChangeAmount),
+                checkout);
+            cart.Margin = new Padding(Px(7), 0, 0, 0);
+            cart.Padding = Gap(10);
+            cart.BackColor = Color.White;
+            lblCartCount.Text = "Tổng số lượng: 0";
+            Finish(this, Table([-55, -45], [-100], products, cart));
+        }
+
+        private static Control Heading(Label label, string icon, string title)
+        {
+            label.AutoSize = false;
+            label.Dock = DockStyle.Fill;
+            label.TextAlign = ContentAlignment.MiddleLeft;
+            label.BackColor = Color.White;
+            label.ForeColor = Ink;
+            label.Text = title;
+            label.Font = Face(12, true);
+            return Table([32, -100], [-100], new PictureBox
+            {
+                Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.CenterImage,
+                Image = UITheme.Icon(icon, Primary, 22)
+            }, label);
+        }
         public FormPOS()
         {
             InitializeComponent();
 
             // Đăng ký sự kiện
+            txtKeyword.KeyDown += Barcode_KeyDown;
+            txtCustomerPhone.KeyDown += CustomerPhone_KeyDown;
+            cboCustomer.SelectionChangeCommitted += (_, _) =>
+            {
+                txtCustomerPhone.Text = (cboCustomer.SelectedItem as POSCustomerDto)?.PhoneNumber ?? "";
+            };
             Load += FormPOS_Load;
 
             btnLoad.Click += btnLoad_Click;
@@ -57,6 +143,7 @@ namespace MiniSupermarket.WinForms
                 dgvProducts_CellDoubleClick;
 
             FormClosing += FormPOS_FormClosing;
+            BuildWorkspace();
         }
 
         // ============================================
@@ -70,7 +157,7 @@ namespace MiniSupermarket.WinForms
             if (string.IsNullOrWhiteSpace(
                 SessionManager.JwtToken))
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Vui lòng đăng nhập hệ thống!");
 
                 Close();
@@ -81,7 +168,7 @@ namespace MiniSupermarket.WinForms
             if (SessionManager.CurrentRole != "Admin" &&
                 SessionManager.CurrentRole != "Cashier")
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Bạn không có quyền bán hàng!");
 
                 Close();
@@ -90,14 +177,13 @@ namespace MiniSupermarket.WinForms
 
             // Tải dữ liệu
             await LoadEmployeeAsync();
-
+            if (IsDisposed) return;
             await LoadCustomersAsync();
-
+            if (IsDisposed) return;
             await LoadCategoriesAsync();
-
+            if (IsDisposed) return;
             await LoadProductsAsync();
-
-            RefreshCart();
+            if (!IsDisposed) RefreshCart();
         }
 
         // ============================================
@@ -142,7 +228,7 @@ namespace MiniSupermarket.WinForms
             if (response.StatusCode ==
                 System.Net.HttpStatusCode.Unauthorized)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại!",
                     "Thông báo",
                     MessageBoxButtons.OK,
@@ -154,7 +240,7 @@ namespace MiniSupermarket.WinForms
             if (response.StatusCode ==
                 System.Net.HttpStatusCode.Forbidden)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Bạn không có quyền thực hiện chức năng này!",
                     "Phân quyền",
                     MessageBoxButtons.OK,
@@ -187,7 +273,7 @@ namespace MiniSupermarket.WinForms
                 // Giữ thông báo lỗi mặc định
             }
 
-            MessageBox.Show(
+            RetailDialog.Show(
                 message,
                 "Thông báo",
                 MessageBoxButtons.OK,
@@ -229,7 +315,7 @@ namespace MiniSupermarket.WinForms
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Lỗi tải thông tin nhân viên: "
                     + ex.Message);
             }
@@ -240,7 +326,7 @@ namespace MiniSupermarket.WinForms
         // GET /api/Customers
         // ============================================
 
-        private async Task LoadCustomersAsync()
+        private async Task<bool> LoadCustomersAsync()
         {
             try
             {
@@ -251,25 +337,28 @@ namespace MiniSupermarket.WinForms
                 if (!response.IsSuccessStatusCode)
                 {
                     await ShowApiErrorAsync(response);
-                    return;
+                    return false;
                 }
 
                 var customers = await response.Content
                     .ReadFromJsonAsync<List<POSCustomerDto>>()
                     ?? new List<POSCustomerDto>();
 
+                if (IsDisposed) return false;
+                customers.Insert(0, new POSCustomerDto { CustomerName = "Khách vãng lai" });
                 cboCustomer.DisplayMember = "DisplayName";
 
                 cboCustomer.ValueMember = "CustomerId";
 
                 cboCustomer.DataSource = customers;
 
-                cboCustomer.SelectedIndex = -1;
+                cboCustomer.SelectedIndex = 0;
+                return true;
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
-                    "Lỗi tải khách hàng: " + ex.Message);
+                if (!IsDisposed) RetailDialog.Show("Lỗi tải khách hàng: " + ex.Message);
+                return false;
             }
         }
 
@@ -313,7 +402,7 @@ namespace MiniSupermarket.WinForms
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Lỗi tải nhóm hàng: " + ex.Message);
             }
         }
@@ -349,17 +438,17 @@ namespace MiniSupermarket.WinForms
                 dgvProducts.ClearSelection();
 
                 lblProductTitle.Text =
-                    $"DANH SÁCH SẢN PHẨM ({products.Count})";
+                    $"Danh sách sản phẩm   ·   {products.Count} sản phẩm";
 
                 if (products.Count == 0)
                 {
-                    MessageBox.Show(
+                    RetailDialog.Show(
                         "Không tìm thấy sản phẩm phù hợp!");
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Lỗi tải sản phẩm: " + ex.Message);
             }
         }
@@ -380,60 +469,7 @@ namespace MiniSupermarket.WinForms
 
             dgvProducts.Columns["CategoryName"]!.Visible = false;
 
-            // Đổi tên tiêu đề
-            dgvProducts.Columns["Barcode"]!.HeaderText =
-                "Mã vạch";
-
-            dgvProducts.Columns["ProductName"]!.HeaderText =
-                "Tên sản phẩm";
-
-            dgvProducts.Columns["Price"]!.HeaderText =
-                "Giá bán";
-
-            dgvProducts.Columns["StockQuantity"]!.HeaderText =
-                "Tồn kho";
-
-            // Độ rộng cột
-            dgvProducts.Columns["Barcode"]!.FillWeight = 110;
-
-            dgvProducts.Columns["ProductName"]!.FillWeight = 160;
-
-            dgvProducts.Columns["Price"]!.FillWeight = 90;
-
-            dgvProducts.Columns["StockQuantity"]!.FillWeight = 65;
-
-            // Định dạng tiền
-            dgvProducts.Columns["Price"]!
-                .DefaultCellStyle.Format = "#,##0.##";
-
-            dgvProducts.Columns["Price"]!
-                .DefaultCellStyle.FormatProvider = _culture;
-
-            // Cảnh báo tồn kho
-            foreach (DataGridViewRow row in dgvProducts.Rows)
-            {
-                if (row.DataBoundItem is ProductDto product)
-                {
-                    // Hết hàng
-                    if (product.StockQuantity == 0)
-                    {
-                        row.DefaultCellStyle.BackColor =
-                            Color.MistyRose;
-
-                        row.DefaultCellStyle.ForeColor =
-                            Color.DarkRed;
-                    }
-                    // Sắp hết hàng
-                    else if (product.StockQuantity <= 10)
-                    {
-                        row.DefaultCellStyle.BackColor =
-                            Color.LightYellow;
-
-                        row.DefaultCellStyle.ForeColor =
-                            Color.DarkOrange;
-                    }
-                }
-            }
+            UITheme.Columns(dgvProducts);
         }
 
         // ============================================
@@ -512,7 +548,7 @@ namespace MiniSupermarket.WinForms
 
             if (dgvProducts.SelectedRows.Count == 0)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Vui lòng chọn sản phẩm cần mua!");
 
                 return;
@@ -533,32 +569,32 @@ namespace MiniSupermarket.WinForms
         // 13. Hàm xử lý thêm vào giỏ hàng
         // ============================================
 
-        private void AddToCart(
+        private bool AddToCart(
             ProductDto product,
             int quantity)
         {
             if (_isCheckingOut)
-                return;
+                return false;
 
             // Kiểm tra sản phẩm hết hàng
             if (product.StockQuantity <= 0)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Sản phẩm đã hết hàng!",
                     "Thông báo",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning);
 
-                return;
+                return false;
             }
 
             // Kiểm tra số lượng
             if (quantity <= 0)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Số lượng phải lớn hơn 0!");
 
-                return;
+                return false;
             }
 
             // Tìm sản phẩm trong giỏ
@@ -571,12 +607,12 @@ namespace MiniSupermarket.WinForms
                 if ((long)existingItem.Quantity + quantity >
                     product.StockQuantity)
                 {
-                    MessageBox.Show(
+                    RetailDialog.Show(
                         $"Số lượng vượt quá tồn kho!\n" +
                         $"Tồn kho: {product.StockQuantity}\n" +
                         $"Trong giỏ: {existingItem.Quantity}");
 
-                    return;
+                    return false;
                 }
 
                 // Cộng thêm số lượng
@@ -591,11 +627,11 @@ namespace MiniSupermarket.WinForms
             {
                 if (quantity > product.StockQuantity)
                 {
-                    MessageBox.Show(
+                    RetailDialog.Show(
                         $"Không đủ hàng!\n" +
                         $"Tồn kho: {product.StockQuantity}");
 
-                    return;
+                    return false;
                 }
 
                 // Thêm sản phẩm mới vào giỏ
@@ -616,6 +652,7 @@ namespace MiniSupermarket.WinForms
             nudQuantity.Value = 1;
 
             RefreshCart(product.ProductId);
+            return true;
         }
 
         // ============================================
@@ -646,48 +683,14 @@ namespace MiniSupermarket.WinForms
 
             dgvCart.DataSource = _cart.ToList();
 
-            if (dgvCart.Columns.Count > 0)
+            if (dgvCart.Columns.Contains("ProductId"))
             {
                 dgvCart.Columns["ProductId"]!.Visible = false;
-
                 dgvCart.Columns["StockQuantity"]!.Visible = false;
-
-                dgvCart.Columns["ProductName"]!.HeaderText =
-                    "Tên sản phẩm";
-
-                dgvCart.Columns["Quantity"]!.HeaderText =
-                    "SL";
-
-                dgvCart.Columns["UnitPrice"]!.HeaderText =
-                    "Đơn giá";
-
-                dgvCart.Columns["SubTotal"]!.HeaderText =
-                    "Thành tiền";
-
-                // Độ rộng cột
-                dgvCart.Columns["ProductName"]!.FillWeight = 160;
-
-                dgvCart.Columns["Quantity"]!.FillWeight = 45;
-
-                dgvCart.Columns["UnitPrice"]!.FillWeight = 95;
-
-                dgvCart.Columns["SubTotal"]!.FillWeight = 105;
-
-                // Định dạng đơn giá
-                dgvCart.Columns["UnitPrice"]!
-                    .DefaultCellStyle.Format = "#,##0.##";
-
-                dgvCart.Columns["UnitPrice"]!
-                    .DefaultCellStyle.FormatProvider = _culture;
-
-                // Định dạng thành tiền
-                dgvCart.Columns["SubTotal"]!
-                    .DefaultCellStyle.Format = "#,##0.##";
-
-                dgvCart.Columns["SubTotal"]!
-                    .DefaultCellStyle.FormatProvider = _culture;
+                UITheme.Columns(dgvCart);
             }
 
+            lblCartTitle.Text = $"Giỏ hàng  ·  {_cart.Count} sản phẩm";
             dgvCart.ClearSelection();
 
             // Giữ dòng đang chọn khi tăng giảm số lượng
@@ -735,7 +738,7 @@ namespace MiniSupermarket.WinForms
         {
             if (dgvCart.SelectedRows.Count == 0)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Vui lòng chọn sản phẩm trong giỏ hàng!");
 
                 return null;
@@ -762,7 +765,7 @@ namespace MiniSupermarket.WinForms
 
             if (item.Quantity >= item.StockQuantity)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Số lượng đã đạt giới hạn tồn kho!");
 
                 return;
@@ -790,7 +793,7 @@ namespace MiniSupermarket.WinForms
 
             if (item.Quantity <= 1)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Số lượng tối thiểu là 1!\n" +
                     "Nếu muốn bỏ sản phẩm, hãy nhấn Xóa sản phẩm.");
 
@@ -817,7 +820,7 @@ namespace MiniSupermarket.WinForms
             if (item == null)
                 return;
 
-            var result = MessageBox.Show(
+            var result = RetailDialog.Show(
                 $"Xóa {item.ProductName} khỏi giỏ hàng?",
                 "Xác nhận",
                 MessageBoxButtons.YesNo,
@@ -843,12 +846,12 @@ namespace MiniSupermarket.WinForms
 
             if (_cart.Count == 0)
             {
-                MessageBox.Show("Giỏ hàng đang trống!");
+                RetailDialog.Show("Giỏ hàng đang trống!");
 
                 return;
             }
 
-            var result = MessageBox.Show(
+            var result = RetailDialog.Show(
                 "Bạn có chắc muốn xóa toàn bộ giỏ hàng?",
                 "Xác nhận",
                 MessageBoxButtons.YesNo,
@@ -859,7 +862,8 @@ namespace MiniSupermarket.WinForms
                 return;
 
             _cart.Clear();
-
+            txtCustomerPhone.Clear();
+            if (cboCustomer.Items.Count > 0) cboCustomer.SelectedIndex = 0;
             txtCash.Clear();
 
             nudQuantity.Value = 1;
@@ -904,7 +908,7 @@ namespace MiniSupermarket.WinForms
             {
                 lblChangeAmount.Text = "0 VNĐ";
 
-                lblChangeAmount.ForeColor = Color.DarkBlue;
+                lblChangeAmount.ForeColor = Primary;
 
                 return;
             }
@@ -913,7 +917,7 @@ namespace MiniSupermarket.WinForms
 
             if (change < 0)
             {
-                lblChangeAmount.ForeColor = Color.Red;
+                lblChangeAmount.ForeColor = Danger;
 
                 lblChangeAmount.Text =
                     "Thiếu " +
@@ -923,7 +927,7 @@ namespace MiniSupermarket.WinForms
             }
             else
             {
-                lblChangeAmount.ForeColor = Color.DarkBlue;
+                lblChangeAmount.ForeColor = Primary;
 
                 lblChangeAmount.Text =
                     change.ToString("#,##0.##", _culture)
@@ -943,11 +947,23 @@ namespace MiniSupermarket.WinForms
             if (_isCheckingOut)
                 return;
 
-            // Kiểm tra khách hàng
+            if (_lookingUp) return;
+            if (cboCustomer.SelectedItem is POSCustomerDto selected &&
+                selected.PhoneNumber != txtCustomerPhone.Text.Trim())
+            {
+                RetailDialog.Show("Nhấn Enter để xác nhận số điện thoại trước khi thanh toán.");
+                txtCustomerPhone.Focus();
+                return;
+            }
+            if (_cart.Any(item => item.Quantity <= 0 || item.Quantity > item.StockQuantity))
+            {
+                RetailDialog.Show("Vui lòng kiểm tra lại số lượng tồn kho.");
+                return;
+            }
             if (cboCustomer.SelectedValue
                 is not int customerId)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Vui lòng chọn khách hàng!",
                     "Thông báo",
                     MessageBoxButtons.OK,
@@ -961,7 +977,7 @@ namespace MiniSupermarket.WinForms
             // Kiểm tra giỏ hàng
             if (_cart.Count == 0)
             {
-                MessageBox.Show("Giỏ hàng đang trống!");
+                RetailDialog.Show("Giỏ hàng đang trống!");
 
                 return;
             }
@@ -977,7 +993,7 @@ namespace MiniSupermarket.WinForms
                 CultureInfo.InvariantCulture,
                 out decimal cash))
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Vui lòng nhập số tiền khách đưa!");
 
                 txtCash.Focus();
@@ -987,7 +1003,7 @@ namespace MiniSupermarket.WinForms
 
             if (cash < totalAmount)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Tiền khách đưa chưa đủ để thanh toán!",
                     "Thông báo",
                     MessageBoxButtons.OK,
@@ -1001,7 +1017,7 @@ namespace MiniSupermarket.WinForms
             decimal change = cash - totalAmount;
 
             // Xác nhận trước khi thanh toán
-            var result = MessageBox.Show(
+            var result = RetailDialog.Show(
                 "XÁC NHẬN THANH TOÁN\n\n" +
 
                 $"Khách hàng: {cboCustomer.Text}\n" +
@@ -1031,6 +1047,7 @@ namespace MiniSupermarket.WinForms
             var order = new
             {
                 CustomerId = customerId,
+                ExpectedTotal = totalAmount,
 
                 Items = _cart.Select(item => new
                 {
@@ -1048,7 +1065,7 @@ namespace MiniSupermarket.WinForms
 
                 btnCheckout.Text = "ĐANG THANH TOÁN...";
 
-                cboCustomer.Enabled = false;
+                txtCustomerPhone.Enabled = cboCustomer.Enabled = false;
 
                 txtCash.Enabled = false;
 
@@ -1073,7 +1090,7 @@ namespace MiniSupermarket.WinForms
 
                 if (invoice == null)
                 {
-                    MessageBox.Show(
+                    RetailDialog.Show(
                         "API đã báo thành công nhưng không đọc được hóa đơn.\n" +
                         "Hãy kiểm tra danh sách hóa đơn trước khi thanh toán lại.");
 
@@ -1110,7 +1127,7 @@ namespace MiniSupermarket.WinForms
                     : "";
 
                 // Thông báo kết quả
-                MessageBox.Show(
+                RetailDialog.Show(
                     "ĐÃ TẠO HÓA ĐƠN THÀNH CÔNG!\n\n" +
 
                     $"Mã hóa đơn: {invoice.OrderId}\n" +
@@ -1140,29 +1157,34 @@ namespace MiniSupermarket.WinForms
                         : MessageBoxIcon.Information);
 
                 // Làm mới giao diện sau thanh toán
-                _cart.Clear();
-
-                txtCash.Clear();
-
-                txtKeyword.Clear();
-
-                cboCustomer.SelectedIndex = -1;
-
-                nudQuantity.Value = 1;
-
-                if (cboCategory.Items.Count > 0)
+                // Giá và số lượng lấy từ hóa đơn đã được máy chủ xác nhận.
+                foreach (var line in invoice.Details)
                 {
-                    cboCategory.SelectedIndex = 0;
+                    line.ProductName = _cart.Find(i => i.ProductId == line.ProductId)?.ProductName
+                        ?? $"SP {line.ProductId}";
                 }
-
+                var customer = cboCustomer.Text;
+                _cart.Clear();
+                txtCash.Clear();
+                txtKeyword.Clear();
+                txtCustomerPhone.Clear();
+                cboCustomer.SelectedIndex = 0;
+                nudQuantity.Value = 1;
+                if (cboCategory.Items.Count > 0) cboCategory.SelectedIndex = 0;
                 RefreshCart();
 
-                // Tải lại tồn kho từ SQL Server
+                if (RetailDialog.Show("Xem trước và in hóa đơn?", "Hóa đơn",
+                    MessageBoxButtons.YesNo) == DialogResult.Yes)
+                {
+                    PreviewReceipt(invoice, customer, cash);
+                }
+
+                await LoadCustomersAsync();
                 await LoadProductsAsync();
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Không xác nhận được kết quả thanh toán.\n" +
                     "Hãy kiểm tra danh sách hóa đơn trước khi thử lại.\n\n" +
                     ex.Message,
@@ -1176,9 +1198,9 @@ namespace MiniSupermarket.WinForms
 
                 btnCheckout.Enabled = _cart.Count > 0;
 
-                btnCheckout.Text = "THANH TOÁN";
+                btnCheckout.Text = "THANH TOÁN (F9)";
 
-                cboCustomer.Enabled = true;
+                txtCustomerPhone.Enabled = cboCustomer.Enabled = true;
 
                 txtCash.Enabled = true;
             }
@@ -1194,7 +1216,7 @@ namespace MiniSupermarket.WinForms
         {
             if (_isCheckingOut)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Đang xử lý thanh toán. Vui lòng chờ!");
 
                 e.Cancel = true;
@@ -1204,7 +1226,7 @@ namespace MiniSupermarket.WinForms
 
             if (_cart.Count > 0)
             {
-                var result = MessageBox.Show(
+                var result = RetailDialog.Show(
                     "Giỏ hàng vẫn còn sản phẩm.\n" +
                     "Bạn có chắc muốn thoát không?",
                     "Xác nhận thoát",
@@ -1251,9 +1273,11 @@ namespace MiniSupermarket.WinForms
         public string PhoneNumber { get; set; }
             = string.Empty;
 
-        // Hiển thị tên và số điện thoại
-        public string DisplayName =>
-            $"{CustomerName} - {PhoneNumber}";
+        // Hiển thị thông tin thành viên đang được áp dụng cho hóa đơn.
+        public string MembershipRank { get; set; } = "";
+        public int RewardPoints { get; set; }
+        public string DisplayName => CustomerId == 0 ? CustomerName :
+            $"{CustomerName} • {MembershipRank} • {RewardPoints} điểm";
     }
 
     // ============================================
@@ -1289,6 +1313,7 @@ namespace MiniSupermarket.WinForms
         public string Message { get; set; }
             = string.Empty;
 
+        public List<CartItemDto> Details { get; set; } = new();
         public int OrderId { get; set; }
 
         public int CustomerId { get; set; }

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../MiniSupermarket.WinForms/MiniSupermarket.WinForms.csproj" />
+    <ProjectReference Include="../../MiniSupermarket.API/MiniSupermarket.API.csproj" />
+  </ItemGroup>
+</Project>

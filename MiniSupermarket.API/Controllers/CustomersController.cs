@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MiniSupermarket.API.Data;
@@ -30,6 +30,7 @@ namespace MiniSupermarket.API.Controllers
         {
             var customers = await _context.Customers
                 .AsNoTracking()
+                .Where(c => c.PhoneNumber != Customer.GuestPhone)
                 .OrderBy(c => c.CustomerId)
                 .ToListAsync();
 
@@ -42,7 +43,7 @@ namespace MiniSupermarket.API.Controllers
         {
             var customer = await _context.Customers.FindAsync(id);
 
-            if (customer == null)
+            if (customer == null || customer.PhoneNumber == Customer.GuestPhone)
             {
                 return NotFound(new
                 {
@@ -70,6 +71,7 @@ namespace MiniSupermarket.API.Controllers
 
             var result = await _context.Customers
                 .AsNoTracking()
+                .Where(c => c.PhoneNumber != Customer.GuestPhone)
                 .Where(c =>
                     c.CustomerName.Contains(keyword) ||
                     c.PhoneNumber.Contains(keyword))
@@ -93,6 +95,9 @@ namespace MiniSupermarket.API.Controllers
 
             newCustomer.PhoneNumber =
                 newCustomer.PhoneNumber.Trim();
+
+            if (newCustomer.PhoneNumber == Customer.GuestPhone)
+                return BadRequest(new { message = "Số điện thoại dành riêng cho khách vãng lai!" });
 
             newCustomer.Address =
                 newCustomer.Address?.Trim();
@@ -155,7 +160,7 @@ namespace MiniSupermarket.API.Controllers
 
             var customer = await _context.Customers.FindAsync(id);
 
-            if (customer == null)
+            if (customer == null || customer.PhoneNumber == Customer.GuestPhone)
             {
                 return NotFound(new
                 {
@@ -168,6 +173,9 @@ namespace MiniSupermarket.API.Controllers
 
             updateCustomer.PhoneNumber =
                 updateCustomer.PhoneNumber.Trim();
+
+            if (updateCustomer.PhoneNumber == Customer.GuestPhone)
+                return BadRequest(new { message = "Số điện thoại dành riêng cho khách vãng lai!" });
 
             updateCustomer.MembershipRank =
                 updateCustomer.MembershipRank.Trim();
@@ -231,7 +239,7 @@ namespace MiniSupermarket.API.Controllers
             var customer = await _context.Customers.FindAsync(id);
 
             // Kiểm tra khách hàng có tồn tại không
-            if (customer == null)
+            if (customer == null || customer.PhoneNumber == Customer.GuestPhone)
             {
                 return NotFound(new
                 {

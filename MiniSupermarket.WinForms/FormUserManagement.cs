@@ -1,4 +1,5 @@
-﻿using System.Net.Http.Headers;
+using static MiniSupermarket.WinForms.UITheme;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -17,6 +18,48 @@ namespace MiniSupermarket.WinForms
             SessionManager.CurrentRole == "Admin";
 
         // Khởi tạo Form
+        private readonly Label[] totals = Enumerable.Range(0, 3).Select(_ => Caption("—")).ToArray();
+        private readonly ComboBox roleFilter = new() { DropDownStyle = ComboBoxStyle.DropDownList };
+        private readonly ComboBox statusFilter = new() { DropDownStyle = ComboBoxStyle.DropDownList };
+        private List<UserDto> loadedUsers = new();
+
+        private void BuildWorkspace()
+        {
+            Prepare(this, 985, 540);
+            var cards = Table([-1, -1, -1], [-100],
+                Metric("Tổng tài khoản", totals[0], "Customer", Info, Hex("E6F1FE")),
+                Metric("Đang hoạt động", totals[1], "Check", Primary, Mint),
+                Metric("Đã khóa", totals[2], "Lock", Danger, Hex("FDEBEC")));
+            roleFilter.Items.AddRange(["Tất cả vai trò", "Admin", "Cashier", "Warehouse"]);
+            statusFilter.Items.AddRange(["Mọi trạng thái", "Đang hoạt động", "Đã khóa"]);
+            roleFilter.SelectedIndex = statusFilter.SelectedIndex = 0;
+            roleFilter.SelectionChangeCommitted += (_, _) => FilterUsers();
+            statusFilter.SelectionChangeCommitted += (_, _) => FilterUsers();
+            var create = new Button();
+            var filter = Table([-1, -1], [-100], Field(roleFilter), Field(statusFilter));
+            var tools = Tools("tài khoản", "Tìm tên đăng nhập hoặc họ tên…", txtKeyword, btnSearch, create, btnLoad, filter, 338);
+            var fields = Inputs(("Mã tài khoản", txtId), ("Tên đăng nhập", txtUsername), ("Họ tên", txtFullName),
+                ("Mật khẩu", txtPassword), ("Vai trò", cboRole), ("Trạng thái", txtStatus));
+            chkShowPassword.Dock = DockStyle.Fill;
+            chkShowPassword.Font = Face(9.5f);
+            chkShowPassword.Text = "Hiện mật khẩu";
+            var extra = Table([147, 95, 102, 168, 110, -1], [-100], chkShowPassword,
+                Style(btnLock, "Khóa", "Lock"), Style(btnUnlock, "Mở khóa"),
+                Style(btnResetPassword, "Đặt lại mật khẩu"), Style(btnClear, "Làm mới"));
+            Management(this, cards, tools, dgvUsers, create, btnAdd, btnUpdate, btnDelete, ClearInputs, fields, 132, extra);
+        }
+
+        private void FilterUsers()
+        {
+            var visible = loadedUsers.Where(user =>
+                (roleFilter.SelectedIndex == 0 || user.Role == roleFilter.Text) &&
+                (statusFilter.SelectedIndex == 0 || user.IsActive == (statusFilter.SelectedIndex == 1))).ToList();
+            dgvUsers.DataSource = visible;
+            FormatDataGridView();
+            dgvUsers.ClearSelection();
+            ClearInputs();
+        }
+
         public FormUserManagement()
         {
             InitializeComponent();
@@ -39,6 +82,7 @@ namespace MiniSupermarket.WinForms
                 chkShowPassword_CheckedChanged;
 
             dgvUsers.CellClick += dgvUsers_CellClick;
+            BuildWorkspace();
         }
 
         // ============================================
@@ -51,7 +95,7 @@ namespace MiniSupermarket.WinForms
             // Chỉ Admin được truy cập
             if (!IsAdmin)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Bạn không có quyền quản lý tài khoản!",
                     "Phân quyền",
                     MessageBoxButtons.OK,
@@ -117,7 +161,7 @@ namespace MiniSupermarket.WinForms
             if (response.StatusCode ==
                 System.Net.HttpStatusCode.Unauthorized)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!",
                     "Thông báo",
                     MessageBoxButtons.OK,
@@ -129,7 +173,7 @@ namespace MiniSupermarket.WinForms
             if (response.StatusCode ==
                 System.Net.HttpStatusCode.Forbidden)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Bạn không có quyền thực hiện chức năng này!",
                     "Phân quyền",
                     MessageBoxButtons.OK,
@@ -192,7 +236,7 @@ namespace MiniSupermarket.WinForms
                 // Giữ thông báo lỗi mặc định
             }
 
-            MessageBox.Show(
+            RetailDialog.Show(
                 message,
                 "Thông báo",
                 MessageBoxButtons.OK,
@@ -222,20 +266,22 @@ namespace MiniSupermarket.WinForms
                     .ReadFromJsonAsync<List<UserDto>>()
                     ?? new List<UserDto>();
 
-                dgvUsers.DataSource = users;
-
-                FormatDataGridView();
-
-                dgvUsers.ClearSelection();
-
-                ClearInputs();
+                loadedUsers = users;
+                if (endpoint == "Users")
+                {
+                    roleFilter.SelectedIndex = statusFilter.SelectedIndex = 0;
+                    totals[0].Text = users.Count.ToString();
+                    totals[1].Text = users.Count(u => u.IsActive).ToString();
+                    totals[2].Text = users.Count(u => !u.IsActive).ToString();
+                }
+                FilterUsers();
 
                 lblTotal.Text =
                     $"Tổng số tài khoản: {users.Count}";
 
                 if (users.Count == 0)
                 {
-                    MessageBox.Show(
+                    RetailDialog.Show(
                         "Không tìm thấy tài khoản phù hợp!",
                         "Thông báo",
                         MessageBoxButtons.OK,
@@ -244,7 +290,7 @@ namespace MiniSupermarket.WinForms
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Lỗi tải danh sách tài khoản: " + ex.Message,
                     "Lỗi",
                     MessageBoxButtons.OK,
@@ -258,70 +304,8 @@ namespace MiniSupermarket.WinForms
 
         private void FormatDataGridView()
         {
-            if (dgvUsers.Columns.Count == 0)
-                return;
-
-            dgvUsers.Columns["UserId"]!.HeaderText =
-                "Mã tài khoản";
-
-            dgvUsers.Columns["Username"]!.HeaderText =
-                "Tên đăng nhập";
-
-            dgvUsers.Columns["FullName"]!.HeaderText =
-                "Họ và tên";
-
-            dgvUsers.Columns["Role"]!.HeaderText =
-                "Chức vụ";
-
-            // Ẩn cột trạng thái True/False
             dgvUsers.Columns["IsActive"]!.Visible = false;
-
-            // Hiển thị trạng thái bằng tiếng Việt
-            dgvUsers.Columns["StatusText"]!.HeaderText =
-                "Trạng thái";
-
-            // Điều chỉnh độ rộng cột
-            dgvUsers.Columns["UserId"]!.FillWeight = 75;
-
-            dgvUsers.Columns["Username"]!.FillWeight = 120;
-
-            dgvUsers.Columns["FullName"]!.FillWeight = 160;
-
-            dgvUsers.Columns["Role"]!.FillWeight = 90;
-
-            dgvUsers.Columns["StatusText"]!.FillWeight = 120;
-
-            // Định dạng màu từng dòng
-            foreach (DataGridViewRow row in dgvUsers.Rows)
-            {
-                if (row.DataBoundItem is UserDto user)
-                {
-                    // Tài khoản bị khóa
-                    if (!user.IsActive)
-                    {
-                        row.DefaultCellStyle.BackColor =
-                            Color.MistyRose;
-
-                        row.DefaultCellStyle.ForeColor =
-                            Color.DarkRed;
-                    }
-                    // Tài khoản Admin
-                    else if (user.Role == "Admin")
-                    {
-                        row.DefaultCellStyle.BackColor =
-                            Color.LightCyan;
-
-                        row.DefaultCellStyle.ForeColor =
-                            Color.DarkBlue;
-                    }
-                    // Tài khoản Cashier
-                    else
-                    {
-                        row.DefaultCellStyle.ForeColor =
-                            Color.DarkGreen;
-                    }
-                }
-            }
+            Columns(dgvUsers);
         }
 
         // ============================================
@@ -384,9 +368,9 @@ namespace MiniSupermarket.WinForms
 
                 btnUnlock.Enabled = !user.IsActive;
 
-                // Chỉ đặt lại mật khẩu cho Cashier
+                // Chỉ đặt lại mật khẩu cho Cashier và Warehouse
                 btnResetPassword.Enabled =
-                    user.Role == "Cashier";
+                    user.Role is "Cashier" or "Warehouse";
 
                 btnUpdate.Enabled = true;
                 btnDelete.Enabled = true;
@@ -402,7 +386,7 @@ namespace MiniSupermarket.WinForms
             // Kiểm tra tên đăng nhập
             if (string.IsNullOrWhiteSpace(txtUsername.Text))
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Vui lòng nhập tên đăng nhập!");
 
                 txtUsername.Focus();
@@ -412,7 +396,7 @@ namespace MiniSupermarket.WinForms
 
             if (txtUsername.Text.Trim().Length < 3)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Tên đăng nhập phải có ít nhất 3 ký tự!");
 
                 txtUsername.Focus();
@@ -423,7 +407,7 @@ namespace MiniSupermarket.WinForms
             // Kiểm tra họ tên
             if (string.IsNullOrWhiteSpace(txtFullName.Text))
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Vui lòng nhập họ tên nhân viên!");
 
                 txtFullName.Focus();
@@ -433,7 +417,7 @@ namespace MiniSupermarket.WinForms
 
             if (txtFullName.Text.Trim().Length < 2)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Họ tên phải có ít nhất 2 ký tự!");
 
                 txtFullName.Focus();
@@ -446,7 +430,7 @@ namespace MiniSupermarket.WinForms
             {
                 if (string.IsNullOrWhiteSpace(txtPassword.Text))
                 {
-                    MessageBox.Show(
+                    RetailDialog.Show(
                         "Vui lòng nhập mật khẩu!");
 
                     txtPassword.Focus();
@@ -456,7 +440,7 @@ namespace MiniSupermarket.WinForms
 
                 if (txtPassword.Text.Length < 12)
                 {
-                    MessageBox.Show(
+                    RetailDialog.Show(
                         "Mật khẩu phải có ít nhất 12 ký tự!");
 
                     txtPassword.Focus();
@@ -468,7 +452,7 @@ namespace MiniSupermarket.WinForms
             // Kiểm tra chức vụ
             if (cboRole.SelectedIndex < 0)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Vui lòng chọn chức vụ!");
 
                 cboRole.Focus();
@@ -512,7 +496,7 @@ namespace MiniSupermarket.WinForms
 
                 if (response.IsSuccessStatusCode)
                 {
-                    MessageBox.Show(
+                    RetailDialog.Show(
                         "Thêm tài khoản thành công!",
                         "Thông báo",
                         MessageBoxButtons.OK,
@@ -531,7 +515,7 @@ namespace MiniSupermarket.WinForms
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Lỗi thêm tài khoản: " + ex.Message);
             }
             finally
@@ -550,7 +534,7 @@ namespace MiniSupermarket.WinForms
         {
             if (!int.TryParse(txtId.Text, out int id))
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Vui lòng chọn tài khoản cần sửa!");
 
                 return;
@@ -580,7 +564,7 @@ namespace MiniSupermarket.WinForms
 
                 if (response.IsSuccessStatusCode)
                 {
-                    MessageBox.Show(
+                    RetailDialog.Show(
                         "Cập nhật tài khoản thành công!",
                         "Thông báo",
                         MessageBoxButtons.OK,
@@ -599,7 +583,7 @@ namespace MiniSupermarket.WinForms
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Lỗi cập nhật tài khoản: " + ex.Message);
             }
             finally
@@ -619,13 +603,13 @@ namespace MiniSupermarket.WinForms
         {
             if (!int.TryParse(txtId.Text, out int id))
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Vui lòng chọn tài khoản cần xóa!");
 
                 return;
             }
 
-            var result = MessageBox.Show(
+            var result = RetailDialog.Show(
                 $"Bạn có chắc muốn xóa tài khoản mã {id} không?",
                 "Xác nhận xóa tài khoản",
                 MessageBoxButtons.YesNo,
@@ -645,7 +629,7 @@ namespace MiniSupermarket.WinForms
 
                 if (response.IsSuccessStatusCode)
                 {
-                    MessageBox.Show(
+                    RetailDialog.Show(
                         "Xóa tài khoản thành công!",
                         "Thông báo",
                         MessageBoxButtons.OK,
@@ -664,7 +648,7 @@ namespace MiniSupermarket.WinForms
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Lỗi xóa tài khoản: " + ex.Message);
             }
             finally
@@ -684,13 +668,13 @@ namespace MiniSupermarket.WinForms
         {
             if (!int.TryParse(txtId.Text, out int id))
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Vui lòng chọn tài khoản cần khóa!");
 
                 return;
             }
 
-            var result = MessageBox.Show(
+            var result = RetailDialog.Show(
                 $"Bạn có chắc muốn khóa tài khoản mã {id} không?",
                 "Xác nhận khóa tài khoản",
                 MessageBoxButtons.YesNo,
@@ -708,7 +692,7 @@ namespace MiniSupermarket.WinForms
 
                 if (response.IsSuccessStatusCode)
                 {
-                    MessageBox.Show(
+                    RetailDialog.Show(
                         "Khóa tài khoản thành công!",
                         "Thông báo",
                         MessageBoxButtons.OK,
@@ -727,7 +711,7 @@ namespace MiniSupermarket.WinForms
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Lỗi khóa tài khoản: " + ex.Message);
             }
         }
@@ -742,13 +726,13 @@ namespace MiniSupermarket.WinForms
         {
             if (!int.TryParse(txtId.Text, out int id))
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Vui lòng chọn tài khoản cần mở khóa!");
 
                 return;
             }
 
-            var result = MessageBox.Show(
+            var result = RetailDialog.Show(
                 $"Bạn có chắc muốn mở khóa tài khoản mã {id} không?",
                 "Xác nhận mở khóa",
                 MessageBoxButtons.YesNo,
@@ -765,7 +749,7 @@ namespace MiniSupermarket.WinForms
 
                 if (response.IsSuccessStatusCode)
                 {
-                    MessageBox.Show(
+                    RetailDialog.Show(
                         "Mở khóa tài khoản thành công!",
                         "Thông báo",
                         MessageBoxButtons.OK,
@@ -784,7 +768,7 @@ namespace MiniSupermarket.WinForms
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Lỗi mở khóa tài khoản: " + ex.Message);
             }
         }
@@ -799,7 +783,7 @@ namespace MiniSupermarket.WinForms
         {
             if (!int.TryParse(txtId.Text, out int id))
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Vui lòng chọn tài khoản cần đặt lại mật khẩu!");
 
                 return;
@@ -807,7 +791,7 @@ namespace MiniSupermarket.WinForms
 
             if (string.IsNullOrWhiteSpace(txtPassword.Text))
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Vui lòng nhập mật khẩu mới!");
 
                 txtPassword.Focus();
@@ -817,7 +801,7 @@ namespace MiniSupermarket.WinForms
 
             if (txtPassword.Text.Length < 12)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Mật khẩu mới phải có ít nhất 12 ký tự!");
 
                 txtPassword.Focus();
@@ -825,7 +809,7 @@ namespace MiniSupermarket.WinForms
                 return;
             }
 
-            var result = MessageBox.Show(
+            var result = RetailDialog.Show(
                 $"Bạn có muốn đặt lại mật khẩu cho tài khoản mã {id}?",
                 "Xác nhận đặt lại mật khẩu",
                 MessageBoxButtons.YesNo,
@@ -849,7 +833,7 @@ namespace MiniSupermarket.WinForms
 
                 if (response.IsSuccessStatusCode)
                 {
-                    MessageBox.Show(
+                    RetailDialog.Show(
                         "Đặt lại mật khẩu thành công!",
                         "Thông báo",
                         MessageBoxButtons.OK,
@@ -868,7 +852,7 @@ namespace MiniSupermarket.WinForms
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Lỗi đặt lại mật khẩu: " + ex.Message);
             }
         }

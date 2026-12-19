@@ -1,4 +1,5 @@
-﻿using System.Net.Http.Headers;
+using static MiniSupermarket.WinForms.UITheme;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -6,19 +7,18 @@ namespace MiniSupermarket.WinForms
 {
     public partial class FormCategoryManagement : Form
     {
-        // Danh sách các nút chức năng
-        private readonly List<Button> navigationButtons = new();
-
-        // ============================================
-        // Khởi tạo Form quản lý nhóm hàng
-        // ============================================
+        private void BuildWorkspace()
+        {
+            Prepare(this, 820, 410);
+            var create = new Button();
+            var tools = Tools("nhóm hàng", "Tìm tên nhóm hàng…", txtKeyword, btnSearch, create, btnLoad);
+            var fields = Inputs(("Mã nhóm", txtId), ("Tên nhóm hàng", txtCategoryName), ("Mô tả", txtDescription));
+            Management(this, null, tools, dgvCategories, create, btnAdd, btnUpdate, btnDelete, ClearInputs, fields, 66);
+        }
 
         public FormCategoryManagement()
         {
             InitializeComponent();
-
-            // Khởi tạo các nút chức năng
-            InitializeNavigationButtons();
 
             // Đăng ký sự kiện tải Form
             Load -= FormCategoryManagement_Load;
@@ -48,238 +48,8 @@ namespace MiniSupermarket.WinForms
             dgvCategories.CellClick -= dgvCategories_CellClick;
             dgvCategories.CellClick += dgvCategories_CellClick;
 
-            // Nút quản lý khách hàng
-            btnCustomers.Click -= btnCustomers_Click;
-            btnCustomers.Click += btnCustomers_Click;
-
-            // Tự động sắp xếp khi thay đổi kích thước
-            Resize += FormCategoryManagement_Resize;
+            BuildWorkspace();
         }
-
-        // ============================================
-        // 1. Khởi tạo các nút chức năng
-        // ============================================
-
-        private void InitializeNavigationButtons()
-        {
-            bool isAdmin =
-                SessionManager.CurrentRole == "Admin";
-
-            bool isCashier =
-                SessionManager.CurrentRole == "Cashier";
-
-            // ============================================
-            // Nút quản lý khách hàng
-            // ============================================
-
-            btnCustomers.Text = "Quản lý khách hàng";
-
-            btnCustomers.BackColor = Color.RoyalBlue;
-
-            btnCustomers.ForeColor = Color.White;
-
-            btnCustomers.Font = new Font(
-                "Segoe UI", 9F, FontStyle.Bold);
-
-            btnCustomers.FlatStyle = FlatStyle.Flat;
-
-            btnCustomers.FlatAppearance.BorderSize = 0;
-
-            btnCustomers.Cursor = Cursors.Hand;
-
-            btnCustomers.UseVisualStyleBackColor = false;
-
-            btnCustomers.AutoSize = false;
-
-            btnCustomers.Anchor =
-                AnchorStyles.Top | AnchorStyles.Left;
-
-            navigationButtons.Add(btnCustomers);
-
-            // ============================================
-            // Nút quản lý sản phẩm
-            // ============================================
-
-            Button btnProducts = CreateNavigationButton(
-                "btnProducts",
-                "Quản lý sản phẩm",
-                Color.ForestGreen,
-                btnProducts_Click);
-
-            navigationButtons.Add(btnProducts);
-
-            // ============================================
-            // Nút quản lý tài khoản - Chỉ Admin
-            // ============================================
-
-            if (isAdmin)
-            {
-                Button btnUsers = CreateNavigationButton(
-                    "btnUsers",
-                    "Quản lý tài khoản",
-                    Color.DarkSlateBlue,
-                    btnUsers_Click);
-
-                navigationButtons.Add(btnUsers);
-            }
-
-            // ============================================
-            // Nút bán hàng POS - Admin và Cashier
-            // ============================================
-
-            if (isAdmin || isCashier)
-            {
-                Button btnPOS = CreateNavigationButton(
-                    "btnPOS",
-                    "Bán hàng (POS)",
-                    Color.DarkOrange,
-                    btnPOS_Click);
-
-                navigationButtons.Add(btnPOS);
-            }
-
-            // ============================================
-            // Nút quản lý hóa đơn - Admin và Cashier
-            // ============================================
-
-            if (isAdmin || isCashier)
-            {
-                Button btnOrders = CreateNavigationButton(
-                    "btnOrders",
-                    "Quản lý hóa đơn",
-                    Color.Teal,
-                    btnOrders_Click);
-
-                navigationButtons.Add(btnOrders);
-            }
-
-            // ============================================
-            // Nút thống kê doanh thu - Chỉ Admin
-            // ============================================
-
-            if (isAdmin)
-            {
-                Button btnStatistics = CreateNavigationButton(
-                    "btnStatistics",
-                    "Thống kê doanh thu",
-                    Color.FromArgb(183, 28, 28),
-                    btnStatistics_Click);
-
-                navigationButtons.Add(btnStatistics);
-            }
-
-            // Sắp xếp các nút chức năng
-            ArrangeNavigationButtons();
-        }
-
-        // ============================================
-        // 2. Hàm tạo nút chức năng dùng chung
-        // ============================================
-
-        private Button CreateNavigationButton(
-            string name,
-            string text,
-            Color backgroundColor,
-            EventHandler clickEvent)
-        {
-            Button button = new Button();
-
-            button.Name = name;
-
-            button.Text = text;
-
-            button.Size = new Size(150, 40);
-
-            button.BackColor = backgroundColor;
-
-            button.ForeColor = Color.White;
-
-            button.Font = new Font(
-                "Segoe UI",
-                9F,
-                FontStyle.Bold);
-
-            button.FlatStyle = FlatStyle.Flat;
-
-            button.FlatAppearance.BorderSize = 0;
-
-            button.Cursor = Cursors.Hand;
-
-            button.UseVisualStyleBackColor = false;
-
-            button.AutoSize = false;
-
-            button.Anchor =
-                AnchorStyles.Top | AnchorStyles.Left;
-
-            button.Click += clickEvent;
-
-            Controls.Add(button);
-
-            button.BringToFront();
-
-            return button;
-        }
-
-        // ============================================
-        // 3. Tự động sắp xếp các nút chức năng
-        // ============================================
-
-        private void ArrangeNavigationButtons()
-        {
-            if (navigationButtons.Count == 0)
-                return;
-
-            if (WindowState == FormWindowState.Minimized)
-                return;
-
-            int margin = 15;
-
-            int spacing = 8;
-
-            int buttonHeight = btnCustomers.Height;
-
-            int topPosition = btnCustomers.Top;
-
-            int buttonCount = navigationButtons.Count;
-
-            int availableWidth =
-                ClientSize.Width
-                - (margin * 2)
-                - (spacing * (buttonCount - 1));
-
-            if (availableWidth <= 0)
-                return;
-
-            int buttonWidth =
-                availableWidth / buttonCount;
-
-            for (int i = 0; i < buttonCount; i++)
-            {
-                Button button = navigationButtons[i];
-
-                button.Size = new Size(
-                    buttonWidth,
-                    buttonHeight);
-
-                button.Location = new Point(
-                    margin + i * (buttonWidth + spacing),
-                    topPosition);
-
-                button.BringToFront();
-            }
-        }
-
-        // Sắp xếp lại khi thay đổi kích thước Form
-        private void FormCategoryManagement_Resize(
-            object? sender, EventArgs e)
-        {
-            ArrangeNavigationButtons();
-        }
-
-        // ============================================
-        // 4. Tạo HttpClient có đính kèm JWT Token
-        // ============================================
 
         private HttpClient GetAuthenticatedClient()
         {
@@ -312,7 +82,7 @@ namespace MiniSupermarket.WinForms
             if (response.StatusCode ==
                 System.Net.HttpStatusCode.Unauthorized)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Phiên đăng nhập đã hết hạn. " +
                     "Vui lòng đăng nhập lại!",
                     "Thông báo",
@@ -326,7 +96,7 @@ namespace MiniSupermarket.WinForms
             if (response.StatusCode ==
                 System.Net.HttpStatusCode.Forbidden)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Bạn không có quyền thực hiện chức năng này!",
                     "Phân quyền",
                     MessageBoxButtons.OK,
@@ -393,7 +163,7 @@ namespace MiniSupermarket.WinForms
                 // Giữ thông báo lỗi mặc định
             }
 
-            MessageBox.Show(
+            RetailDialog.Show(
                 message,
                 "Thông báo",
                 MessageBoxButtons.OK,
@@ -436,7 +206,7 @@ namespace MiniSupermarket.WinForms
                 DataGridViewAutoSizeColumnsMode.Fill;
 
             // Sắp xếp các nút theo quyền đăng nhập
-            ArrangeNavigationButtons();
+
 
             // Tải danh sách nhóm hàng
             await LoadDataAsync();
@@ -483,7 +253,7 @@ namespace MiniSupermarket.WinForms
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Lỗi kết nối Server: " + ex.Message,
                     "Lỗi",
                     MessageBoxButtons.OK,
@@ -497,68 +267,7 @@ namespace MiniSupermarket.WinForms
 
         private void FormatDataGridView()
         {
-            if (dgvCategories.Columns.Count == 0)
-                return;
-
-            // Cột mã nhóm hàng
-            if (dgvCategories.Columns.Contains("CategoryId"))
-            {
-                dgvCategories.Columns["CategoryId"]!
-                    .HeaderText = "Mã nhóm hàng";
-
-                dgvCategories.Columns["CategoryId"]!
-                    .FillWeight = 70;
-            }
-
-            // Cột tên nhóm hàng
-            if (dgvCategories.Columns.Contains("CategoryName"))
-            {
-                dgvCategories.Columns["CategoryName"]!
-                    .HeaderText = "Tên nhóm hàng";
-
-                dgvCategories.Columns["CategoryName"]!
-                    .FillWeight = 150;
-            }
-
-            // Cột mô tả
-            if (dgvCategories.Columns.Contains("Description"))
-            {
-                dgvCategories.Columns["Description"]!
-                    .HeaderText = "Mô tả";
-
-                dgvCategories.Columns["Description"]!
-                    .FillWeight = 200;
-            }
-
-            // Màu tiêu đề bảng
-            dgvCategories.EnableHeadersVisualStyles = false;
-
-            dgvCategories.ColumnHeadersDefaultCellStyle
-                .BackColor = Color.FromArgb(27, 94, 32);
-
-            dgvCategories.ColumnHeadersDefaultCellStyle
-                .ForeColor = Color.White;
-
-            dgvCategories.ColumnHeadersDefaultCellStyle
-                .Alignment =
-                DataGridViewContentAlignment.MiddleCenter;
-
-            dgvCategories.ColumnHeadersHeight = 40;
-
-            // Màu dòng xen kẽ
-            dgvCategories.AlternatingRowsDefaultCellStyle
-                .BackColor = Color.Honeydew;
-
-            // Màu khi chọn dòng
-            dgvCategories.DefaultCellStyle
-                .SelectionBackColor = Color.SeaGreen;
-
-            dgvCategories.DefaultCellStyle
-                .SelectionForeColor = Color.White;
-
-            dgvCategories.BackgroundColor = Color.White;
-
-            dgvCategories.GridColor = Color.LightGray;
+            Columns(dgvCategories);
         }
 
         // ============================================
@@ -612,7 +321,7 @@ namespace MiniSupermarket.WinForms
             if (string.IsNullOrWhiteSpace(
                 txtCategoryName.Text))
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Vui lòng nhập tên nhóm hàng!",
                     "Thông báo",
                     MessageBoxButtons.OK,
@@ -641,7 +350,7 @@ namespace MiniSupermarket.WinForms
 
                 if (response.IsSuccessStatusCode)
                 {
-                    MessageBox.Show(
+                    RetailDialog.Show(
                         "Thêm nhóm hàng thành công!",
                         "Thông báo",
                         MessageBoxButtons.OK,
@@ -660,7 +369,7 @@ namespace MiniSupermarket.WinForms
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Lỗi thêm nhóm hàng: " + ex.Message,
                     "Lỗi",
                     MessageBoxButtons.OK,
@@ -683,7 +392,7 @@ namespace MiniSupermarket.WinForms
             // Kiểm tra nhóm hàng đã chọn
             if (!int.TryParse(txtId.Text, out int id))
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Vui lòng chọn nhóm hàng cần sửa!",
                     "Thông báo",
                     MessageBoxButtons.OK,
@@ -696,7 +405,7 @@ namespace MiniSupermarket.WinForms
             if (string.IsNullOrWhiteSpace(
                 txtCategoryName.Text))
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Vui lòng nhập tên nhóm hàng!",
                     "Thông báo",
                     MessageBoxButtons.OK,
@@ -728,7 +437,7 @@ namespace MiniSupermarket.WinForms
 
                 if (response.IsSuccessStatusCode)
                 {
-                    MessageBox.Show(
+                    RetailDialog.Show(
                         "Cập nhật nhóm hàng thành công!",
                         "Thông báo",
                         MessageBoxButtons.OK,
@@ -747,7 +456,7 @@ namespace MiniSupermarket.WinForms
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Lỗi cập nhật nhóm hàng: " + ex.Message,
                     "Lỗi",
                     MessageBoxButtons.OK,
@@ -770,7 +479,7 @@ namespace MiniSupermarket.WinForms
             // Kiểm tra nhóm hàng đã chọn
             if (!int.TryParse(txtId.Text, out int id))
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Vui lòng chọn nhóm hàng cần xóa!",
                     "Thông báo",
                     MessageBoxButtons.OK,
@@ -780,7 +489,7 @@ namespace MiniSupermarket.WinForms
             }
 
             // Xác nhận trước khi xóa
-            var result = MessageBox.Show(
+            var result = RetailDialog.Show(
                 $"Bạn có chắc muốn xóa nhóm hàng mã {id} không?",
                 "Xác nhận xóa",
                 MessageBoxButtons.YesNo,
@@ -801,7 +510,7 @@ namespace MiniSupermarket.WinForms
 
                 if (response.IsSuccessStatusCode)
                 {
-                    MessageBox.Show(
+                    RetailDialog.Show(
                         "Xóa nhóm hàng thành công!",
                         "Thông báo",
                         MessageBoxButtons.OK,
@@ -821,7 +530,7 @@ namespace MiniSupermarket.WinForms
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Lỗi xóa nhóm hàng: " + ex.Message,
                     "Lỗi",
                     MessageBoxButtons.OK,
@@ -884,7 +593,7 @@ namespace MiniSupermarket.WinForms
 
                 if (categories.Count == 0)
                 {
-                    MessageBox.Show(
+                    RetailDialog.Show(
                         "Không tìm thấy nhóm hàng phù hợp!",
                         "Thông báo",
                         MessageBoxButtons.OK,
@@ -893,7 +602,7 @@ namespace MiniSupermarket.WinForms
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Lỗi tìm kiếm: " + ex.Message,
                     "Lỗi",
                     MessageBoxButtons.OK,
@@ -914,132 +623,9 @@ namespace MiniSupermarket.WinForms
             txtDescription.Clear();
         }
 
-        // ============================================
-        // 16. Mở Form quản lý khách hàng
-        // ============================================
 
-        private void btnCustomers_Click(
-            object? sender, EventArgs e)
-        {
-            using var form = new FormCustomerManagement();
-
-            form.ShowDialog(this);
-        }
-
-        // ============================================
-        // 17. Mở Form quản lý sản phẩm
-        // ============================================
-
-        private void btnProducts_Click(
-            object? sender, EventArgs e)
-        {
-            using var form = new FormProductManagement();
-
-            form.ShowDialog(this);
-        }
-
-        // ============================================
-        // 18. Mở Form quản lý tài khoản
-        // Chỉ Admin
-        // ============================================
-
-        private void btnUsers_Click(
-            object? sender, EventArgs e)
-        {
-            if (SessionManager.CurrentRole != "Admin")
-            {
-                MessageBox.Show(
-                    "Bạn không có quyền quản lý tài khoản!",
-                    "Phân quyền",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-
-                return;
-            }
-
-            using var form = new FormUserManagement();
-
-            form.ShowDialog(this);
-        }
-
-        // ============================================
-        // 19. Mở Form bán hàng POS
-        // Admin và Cashier
-        // ============================================
-
-        private void btnPOS_Click(
-            object? sender, EventArgs e)
-        {
-            if (SessionManager.CurrentRole != "Admin" &&
-                SessionManager.CurrentRole != "Cashier")
-            {
-                MessageBox.Show(
-                    "Bạn không có quyền bán hàng!",
-                    "Phân quyền",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-
-                return;
-            }
-
-            using var form = new FormPOS();
-
-            form.ShowDialog(this);
-        }
-
-        // ============================================
-        // 20. Mở Form quản lý hóa đơn
-        // Admin và Cashier
-        // ============================================
-
-        private void btnOrders_Click(
-            object? sender, EventArgs e)
-        {
-            if (SessionManager.CurrentRole != "Admin" &&
-                SessionManager.CurrentRole != "Cashier")
-            {
-                MessageBox.Show(
-                    "Bạn không có quyền quản lý hóa đơn!",
-                    "Phân quyền",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-
-                return;
-            }
-
-            using var form = new FormOrderManagement();
-
-            form.ShowDialog(this);
-        }
-
-        // ============================================
-        // 21. Mở Form thống kê doanh thu
-        // Chỉ Admin được truy cập
-        // ============================================
-
-        private void btnStatistics_Click(
-            object? sender, EventArgs e)
-        {
-            // Kiểm tra quyền Admin
-            if (SessionManager.CurrentRole != "Admin")
-            {
-                MessageBox.Show(
-                    "Bạn không có quyền xem thống kê doanh thu!",
-                    "Phân quyền",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-
-                return;
-            }
-
-            // Mở giao diện thống kê doanh thu
-            using var form = new FormStatistics();
-
-            form.ShowDialog(this);
-        }
     }
 
-    // ============================================
     // DTO nhận dữ liệu nhóm hàng từ Web API
     // ============================================
 

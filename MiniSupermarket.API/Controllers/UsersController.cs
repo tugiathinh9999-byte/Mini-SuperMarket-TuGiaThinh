@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -162,7 +162,7 @@ namespace MiniSupermarket.API.Controllers
             }
 
             // Kiểm tra quyền
-            if (role != "Admin" && role != "Cashier")
+            if (role is not ("Admin" or "Cashier" or "Warehouse"))
             {
                 return BadRequest(new
                 {
@@ -261,7 +261,7 @@ namespace MiniSupermarket.API.Controllers
             }
 
             // Kiểm tra quyền
-            if (role != "Admin" && role != "Cashier")
+            if (role is not ("Admin" or "Cashier" or "Warehouse"))
             {
                 return BadRequest(new
                 {
@@ -463,12 +463,12 @@ namespace MiniSupermarket.API.Controllers
                 });
             }
 
-            // Chỉ đặt lại mật khẩu nhân viên Cashier
-            if (user.Role != "Cashier")
+            // Chỉ đặt lại mật khẩu nhân viên Cashier và Warehouse
+            if (user.Role is not ("Cashier" or "Warehouse"))
             {
                 return BadRequest(new
                 {
-                    message = "Chỉ được đặt lại mật khẩu nhân viên Cashier!"
+                    message = "Chỉ được đặt lại mật khẩu nhân viên Cashier và Warehouse!"
                 });
             }
 
@@ -492,7 +492,7 @@ namespace MiniSupermarket.API.Controllers
         // ============================================
 
         [HttpPut("change-password")]
-        [Authorize(Roles = "Admin,Cashier")]
+        [Authorize(Roles = "Admin,Cashier,Warehouse")]
         public async Task<IActionResult> ChangePassword(
             [FromBody] ChangePasswordDto request)
         {

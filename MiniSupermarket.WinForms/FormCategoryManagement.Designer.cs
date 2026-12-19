@@ -1,4 +1,4 @@
-﻿namespace MiniSupermarket.WinForms
+namespace MiniSupermarket.WinForms
 {
     partial class FormCategoryManagement
     {
@@ -44,7 +44,6 @@
             btnSearch = new Button();
             backgroundWorker1 = new System.ComponentModel.BackgroundWorker();
             dgvCategories = new DataGridView();
-            btnCustomers = new Button();
             ((System.ComponentModel.ISupportInitialize)dgvCategories).BeginInit();
             SuspendLayout();
             // 
@@ -198,17 +197,7 @@
             dgvCategories.Size = new Size(920, 220);
             dgvCategories.TabIndex = 14;
             // 
-            // btnCustomers
             // 
-            btnCustomers.BackColor = Color.LightSkyBlue;
-            btnCustomers.ForeColor = Color.White;
-            btnCustomers.Location = new Point(180, 305);
-            btnCustomers.Name = "btnCustomers";
-            btnCustomers.Size = new Size(180, 40);
-            btnCustomers.TabIndex = 15;
-            btnCustomers.Text = "Quản lý khách hàng";
-            btnCustomers.UseVisualStyleBackColor = false;
-            btnCustomers.Click += btnCustomers_Click;
             // 
             // FormCategoryManagement
             // 
@@ -216,7 +205,6 @@
             AutoScaleMode = AutoScaleMode.Font;
             BackColor = Color.White;
             ClientSize = new Size(992, 702);
-            Controls.Add(btnCustomers);
             Controls.Add(dgvCategories);
             Controls.Add(btnSearch);
             Controls.Add(txtKeyword);
@@ -259,6 +247,5 @@
         private Button btnSearch;
         private System.ComponentModel.BackgroundWorker backgroundWorker1;
         private DataGridView dgvCategories;
-        private Button btnCustomers;
     }
 }

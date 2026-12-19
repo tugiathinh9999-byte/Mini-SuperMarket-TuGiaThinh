@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -69,8 +69,7 @@ namespace MiniSupermarket.WinForms
             }
 
             // Kiểm tra quyền truy cập
-            if (SessionManager.CurrentRole != "Admin" &&
-                SessionManager.CurrentRole != "Cashier")
+            if (!IsAdmin)
             {
                 MessageBox.Show(
                     "Bạn không có quyền quản lý hóa đơn!");
@@ -92,7 +91,7 @@ namespace MiniSupermarket.WinForms
         }
 
         // ============================================
-        // 2. Phân quyền Admin và Cashier
+        // 2. Phân quyền quản lý hóa đơn
         // ============================================
 
         private void ApplyPermissions()

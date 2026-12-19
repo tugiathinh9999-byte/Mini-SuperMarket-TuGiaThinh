@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MiniSupermarket.API.Data;
@@ -47,6 +47,27 @@ namespace MiniSupermarket.API.Controllers
         // Truy vấn thông tin hóa đơn
         // ============================================
 
+        [Authorize(Roles = "Admin")]
+        [HttpGet("quick-report")]
+        public async Task<IActionResult> QuickReport([FromQuery] DateTime date)
+        {
+            if (date == default || date.Date == DateTime.MaxValue.Date) return BadRequest();
+            var start = date.Date;
+            var end = start.AddDays(1);
+            var orders = _context.Orders.Where(o =>
+                o.Status == PaidStatus && o.OrderDate >= start && o.OrderDate < end);
+            var totals = await orders.GroupBy(o => 1)
+                .Select(g => new { Count = g.Count(), Revenue = g.Sum(o => o.TotalAmount) })
+                .FirstOrDefaultAsync();
+            var bestSeller = await (
+                from order in orders
+                join detail in _context.OrderDetails on order.OrderId equals detail.OrderId
+                join product in _context.Products on detail.ProductId equals product.ProductId
+                group detail by new { product.ProductId, product.ProductName } into sales
+                orderby sales.Sum(d => d.Quantity) descending, sales.Key.ProductId
+                select sales.Key.ProductName).FirstOrDefaultAsync();
+            return Ok(new { totalOrders = totals?.Count ?? 0, totalRevenue = totals?.Revenue ?? 0, bestSeller });
+        }
         private IQueryable<OrderResponseDto> GetOrderQuery()
         {
             return
@@ -120,6 +141,7 @@ namespace MiniSupermarket.API.Controllers
         // GET /api/Orders
         // ============================================
 
+        [Authorize(Roles = "Admin")]
         [HttpGet]
         public async Task<IActionResult> GetAll()
         {
@@ -135,6 +157,7 @@ namespace MiniSupermarket.API.Controllers
         // GET /api/Orders/{id}
         // ============================================
 
+        [Authorize(Roles = "Admin")]
         [HttpGet("{id:int}")]
         public async Task<IActionResult> GetById(int id)
         {
@@ -165,6 +188,7 @@ namespace MiniSupermarket.API.Controllers
         // GET /api/Orders/{id}/details
         // ============================================
 
+        [Authorize(Roles = "Admin")]
         [HttpGet("{id:int}/details")]
         public async Task<IActionResult> GetDetails(int id)
         {
@@ -191,6 +215,7 @@ namespace MiniSupermarket.API.Controllers
         // GET /api/Orders/search
         // ============================================
 
+        [Authorize(Roles = "Admin")]
         [HttpGet("search")]
         public async Task<IActionResult> Search(
             [FromQuery] string keyword)
@@ -225,6 +250,7 @@ namespace MiniSupermarket.API.Controllers
         // GET /api/Orders/customer/{customerId}
         // ============================================
 
+        [Authorize(Roles = "Admin")]
         [HttpGet("customer/{customerId:int}")]
         public async Task<IActionResult> GetByCustomer(
             int customerId)
@@ -281,6 +307,7 @@ namespace MiniSupermarket.API.Controllers
         // GET /api/Orders/filter-date
         // ============================================
 
+        [Authorize(Roles = "Admin")]
         [HttpGet("filter-date")]
         public async Task<IActionResult> FilterByDate(
             [FromQuery] DateTime fromDate,
@@ -404,17 +431,28 @@ namespace MiniSupermarket.API.Controllers
                     });
                 }
 
-                // Kiểm tra khách hàng
-                bool customerExists = await _context.Customers
-                    .AnyAsync(c =>
-                        c.CustomerId == request.CustomerId);
-
-                if (!customerExists)
+                // Khóa theo số điện thoại để hai quầy không tạo trùng khách vãng lai.
+                int customerId = request.CustomerId;
+                if (customerId == 0)
                 {
-                    return BadRequest(new
+                    var guest = await _context.Customers.FromSqlInterpolated(
+                        $"SELECT * FROM [Customers] WITH (UPDLOCK, HOLDLOCK) WHERE PhoneNumber = {Customer.GuestPhone}")
+                        .SingleOrDefaultAsync();
+                    if (guest == null)
                     {
-                        message = "Khách hàng không tồn tại!"
-                    });
+                        guest = new Customer
+                        {
+                            CustomerName = "Khách vãng lai",
+                            PhoneNumber = Customer.GuestPhone
+                        };
+                        _context.Customers.Add(guest);
+                        await _context.SaveChangesAsync();
+                    }
+                    customerId = guest.CustomerId;
+                }
+                else if (!await _context.Customers.AnyAsync(c => c.CustomerId == customerId))
+                {
+                    return BadRequest(new { message = "Khách hàng không tồn tại!" });
                 }
 
                 decimal totalAmount = 0;
@@ -512,10 +550,15 @@ namespace MiniSupermarket.API.Controllers
                     });
                 }
 
-                // Tạo hóa đơn
+                // Giao dịch chưa commit sẽ tự hoàn tồn kho khi giá đã thay đổi.
+                if (request.ExpectedTotal.HasValue && request.ExpectedTotal.Value != totalAmount)
+                {
+                    return Conflict(new { message = "Giá bán đã thay đổi. Hãy tải lại và cập nhật giỏ hàng." });
+                }
+
                 var order = new Order
                 {
-                    CustomerId = request.CustomerId,
+                    CustomerId = customerId,
 
                     UserId = userId,
 
@@ -884,8 +927,9 @@ namespace MiniSupermarket.API.Controllers
 
     public class CreateOrderDto
     {
-        [Range(1, int.MaxValue,
-            ErrorMessage = "Vui lòng chọn khách hàng!")]
+        public decimal? ExpectedTotal { get; set; }
+
+        [Range(0, int.MaxValue, ErrorMessage = "Mã khách hàng không hợp lệ!")]
         public int CustomerId { get; set; }
 
         [Required]

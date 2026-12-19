@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -99,8 +99,7 @@ namespace MiniSupermarket.API.Controllers
             }
 
             // Kiểm tra quyền tài khoản
-            if (user.Role != "Admin" &&
-                user.Role != "Cashier")
+            if (user.Role is not ("Admin" or "Cashier" or "Warehouse"))
             {
                 return StatusCode(403, new
                 {

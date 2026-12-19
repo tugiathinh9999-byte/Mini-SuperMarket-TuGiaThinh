@@ -1,4 +1,4 @@
-﻿namespace MiniSupermarket.WinForms
+namespace MiniSupermarket.WinForms
 {
     partial class FormPOS
     {
@@ -35,6 +35,14 @@
             txtKeyword = new TextBox();
             txtCash = new TextBox();
 
+            txtCustomerPhone = new TextBox
+            {
+                Name = "txtCustomerPhone",
+                Location = new Point(787, 77),
+                Size = new Size(154, 30),
+                PlaceholderText = "SĐT + Enter",
+                MaxLength = 10
+            };
             cboCustomer = new ComboBox();
             cboCategory = new ComboBox();
 
@@ -141,7 +149,7 @@
             txtKeyword.Size = new Size(340, 30);
 
             txtKeyword.PlaceholderText =
-                "Nhập tên sản phẩm hoặc mã vạch...";
+                "Tên SP hoặc mã vạch (Enter để quét)";
 
             txtKeyword.TabIndex = 0;
 
@@ -395,9 +403,9 @@
 
             cboCustomer.Name = "cboCustomer";
 
-            cboCustomer.Location = new Point(795, 77);
+            cboCustomer.Location = new Point(947, 77);
 
-            cboCustomer.Size = new Size(465, 30);
+            cboCustomer.Size = new Size(313, 30);
 
             cboCustomer.DropDownStyle =
                 ComboBoxStyle.DropDownList;
@@ -730,7 +738,7 @@
 
             btnCheckout.Name = "btnCheckout";
 
-            btnCheckout.Text = "THANH TOÁN";
+            btnCheckout.Text = "THANH TOÁN (F9)";
 
             btnCheckout.Location = new Point(650, 675);
 
@@ -796,6 +804,7 @@
             Controls.Add(txtCash);
 
             // Thêm ComboBox
+            Controls.Add(txtCustomerPhone);
             Controls.Add(cboCustomer);
             Controls.Add(cboCategory);
 
@@ -862,6 +871,7 @@
         // Khai báo ComboBox
         // ============================================
 
+        private TextBox txtCustomerPhone;
         private ComboBox cboCustomer;
         private ComboBox cboCategory;
 

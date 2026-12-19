@@ -1,4 +1,4 @@
-﻿using System.Net.Http.Headers;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -21,7 +21,7 @@ namespace MiniSupermarket.WinForms
                 Password = password
             };
 
-            var response = await _client.PostAsJsonAsync(
+            using var response = await _client.PostAsJsonAsync(
                 "auth/login", loginObj);
 
             if (response.IsSuccessStatusCode)
@@ -31,6 +31,7 @@ namespace MiniSupermarket.WinForms
 
                 using var doc = JsonDocument.Parse(jsonString);
 
+                SessionManager.FullName = doc.RootElement.GetProperty("fullName").GetString() ?? username;
                 SessionManager.JwtToken = doc.RootElement
                     .GetProperty("token").GetString()
                     ?? string.Empty;
@@ -42,6 +43,13 @@ namespace MiniSupermarket.WinForms
                 return true;
             }
 
+            if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+            {
+                using var error = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                throw new UnauthorizedAccessException(error.RootElement.GetProperty("message").GetString());
+            }
+            if (response.StatusCode != System.Net.HttpStatusCode.Unauthorized)
+                response.EnsureSuccessStatusCode();
             return false;
         }
 
@@ -49,11 +57,12 @@ namespace MiniSupermarket.WinForms
         public static async Task<string> GetDataWithTokenAsync(
             string endpoint)
         {
-            _client.DefaultRequestHeaders.Authorization =
+            using var request = new HttpRequestMessage(HttpMethod.Get, endpoint);
+            request.Headers.Authorization =
                 new AuthenticationHeaderValue(
                     "Bearer", SessionManager.JwtToken);
 
-            var response = await _client.GetAsync(endpoint);
+            using var response = await _client.SendAsync(request);
 
             if (response.IsSuccessStatusCode)
             {

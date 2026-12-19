@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MiniSupermarket.API.Data;
@@ -8,7 +8,7 @@ namespace MiniSupermarket.API.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    [Authorize(Roles = "Admin,Cashier")]
+    [Authorize(Roles = "Admin,Cashier,Warehouse")]
     public class ProductsController : ControllerBase
     {
         private readonly SupermarketDbContext _context;
@@ -67,6 +67,34 @@ namespace MiniSupermarket.API.Controllers
             return Ok(product);
         }
 
+        // 2.1. Lấy sản phẩm theo mã vạch
+        [HttpGet("barcode/{barcode}")]
+        public async Task<IActionResult> GetByBarcode(string barcode)
+        {
+            if (string.IsNullOrWhiteSpace(barcode))
+            {
+                return BadRequest(new
+                {
+                    message = "Vui lòng nhập mã vạch!"
+                });
+            }
+
+            barcode = barcode.Trim();
+
+            var product = await GetProductQuery()
+                .FirstOrDefaultAsync(p => p.Barcode == barcode);
+
+            if (product == null)
+            {
+                return NotFound(new
+                {
+                    message = "Không tìm thấy sản phẩm có mã vạch này!"
+                });
+            }
+
+            return Ok(product);
+        }
+
         // 3. Tìm kiếm theo tên hoặc mã vạch
         [HttpGet("search")]
         public async Task<IActionResult> Search(
@@ -115,9 +143,9 @@ namespace MiniSupermarket.API.Controllers
             return Ok(products);
         }
 
-        // 5. Thêm sản phẩm - Chỉ Admin
+        // 5. Thêm sản phẩm - Admin và Warehouse
         [HttpPost]
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = "Admin,Warehouse")]
         public async Task<IActionResult> Create(
             [FromBody] Product newProduct)
         {
@@ -202,9 +230,9 @@ namespace MiniSupermarket.API.Controllers
                 result);
         }
 
-        // 6. Cập nhật sản phẩm - Chỉ Admin
+        // 6. Cập nhật sản phẩm - Admin và Warehouse
         [HttpPut("{id:int}")]
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = "Admin,Warehouse")]
         public async Task<IActionResult> Update(
             int id, [FromBody] Product updateProduct)
         {
@@ -295,9 +323,9 @@ namespace MiniSupermarket.API.Controllers
             return NoContent();
         }
 
-        // 7. Xóa sản phẩm - Chỉ Admin
+        // 7. Xóa sản phẩm - Admin và Warehouse
         [HttpDelete("{id:int}")]
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = "Admin,Warehouse")]
         public async Task<IActionResult> Delete(int id)
         {
             var product = await _context.Products.FindAsync(id);
@@ -330,6 +358,7 @@ namespace MiniSupermarket.API.Controllers
         }
 
         // 8. Danh sách sản phẩm hết hàng
+        [Authorize(Roles = "Admin,Warehouse")]
         [HttpGet("out-of-stock")]
         public async Task<IActionResult> GetOutOfStock()
         {
@@ -342,6 +371,7 @@ namespace MiniSupermarket.API.Controllers
         }
 
         // 9. Danh sách sản phẩm sắp hết hàng
+        [Authorize(Roles = "Admin,Warehouse")]
         [HttpGet("low-stock")]
         public async Task<IActionResult> GetLowStock(
             [FromQuery] int threshold = 10)

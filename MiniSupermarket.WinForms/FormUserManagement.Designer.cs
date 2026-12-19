@@ -1,4 +1,4 @@
-﻿namespace MiniSupermarket.WinForms
+namespace MiniSupermarket.WinForms
 {
     partial class FormUserManagement
     {
@@ -161,7 +161,7 @@
             cboRole.Items.AddRange(new object[]
             {
                 "Admin",
-                "Cashier"
+                "Cashier", "Warehouse"
             });
 
             cboRole.TabIndex = 3;

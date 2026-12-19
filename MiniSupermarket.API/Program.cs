@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -47,6 +48,30 @@ builder.Services.AddAuthentication(options =>
 })
 .AddJwtBearer(options =>
 {
+    // Từ chối cả JWT còn hạn nếu tài khoản bị khóa hoặc vừa đổi vai trò.
+    options.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = async context =>
+        {
+            var principal = context.Principal;
+            var role = principal?.FindFirstValue(ClaimTypes.Role);
+            if (!int.TryParse(principal?.FindFirstValue(ClaimTypes.NameIdentifier), out int id) ||
+                role is not ("Admin" or "Cashier" or "Warehouse"))
+            {
+                context.Fail("Thông tin đăng nhập không hợp lệ.");
+                return;
+            }
+
+            var db = context.HttpContext.RequestServices.GetRequiredService<SupermarketDbContext>();
+            var account = await db.Users.AsNoTracking()
+                .Where(u => u.UserId == id && u.IsActive)
+                .Select(u => new { u.Role })
+                .SingleOrDefaultAsync(context.HttpContext.RequestAborted);
+            if (account?.Role != role)
+                context.Fail("Tài khoản bị khóa hoặc quyền đã thay đổi.");
+        }
+    };
+
     options.TokenValidationParameters =
         new TokenValidationParameters
         {
@@ -210,149 +235,55 @@ if (app.Environment.IsDevelopment())
 
         if (isLabDatabase)
         {
-            // Danh sách 15 tài khoản mẫu
-            string[] sampleUsernames =
+            // Lab 4 chỉ tạo tài khoản khi được cấu hình rõ ràng trên máy thực hành.
+            var labPassword = Environment.GetEnvironmentVariable("LAB4_SEED_PASSWORD");
+            if (!string.IsNullOrWhiteSpace(labPassword))
             {
-                "admin",
-                "cashier",
-                "cashier03",
-                "cashier04",
-                "cashier05",
-                "cashier06",
-                "cashier07",
-                "cashier08",
-                "cashier09",
-                "cashier10",
-                "cashier11",
-                "cashier12",
-                "cashier13",
-                "cashier14",
-                "cashier15"
-            };
-
-            // Đọc tài khoản có theo dõi thay đổi
-            var users = await context.Users
-                .AsTracking()
-                .Where(u =>
-                    u.PasswordHash == null ||
-                    u.PasswordHash == "")
-                .ToListAsync();
-
-            // Mật khẩu mặc định cho bài thực hành
-            const string defaultPassword = "123456";
-
-            int updatedCount = 0;
-
-            foreach (var user in users)
-            {
-                // Chỉ cập nhật tài khoản mẫu
-                if (!sampleUsernames.Contains(
-                    user.Username,
-                    StringComparer.OrdinalIgnoreCase))
+                var accounts = new (string Username, string FullName, string Role)[]
                 {
-                    continue;
+                    ("admin01", "Nguyễn Quản Trị", "Admin"),
+                    ("admin02", "Trần Giám Đốc", "Admin"),
+                    ("cashier01", "Lê Thu Ngân", "Cashier"),
+                    ("cashier02", "Phạm Bán Hàng", "Cashier"),
+                    ("cashier03", "Hoàng Thu Ngân", "Cashier"),
+                    ("cashier04", "Vũ Thị Quầy", "Cashier"),
+                    ("cashier05", "Đỗ Bán Lẻ", "Cashier"),
+                    ("ware01", "Ngô Quản Kho", "Warehouse"),
+                    ("ware02", "Bùi Kiểm Kê", "Warehouse"),
+                    ("ware03", "Dương Thủ Kho", "Warehouse"),
+                    ("ware04", "Lý Nhập Hàng", "Warehouse"),
+                    ("admin_backup", "Đặng Hỗ Trợ", "Admin"),
+                    ("cashier06", "Hồ Ca Chiều", "Cashier"),
+                    ("ware05", "Trương Vận Chuyển", "Warehouse"),
+                    ("supervisor", "Mai Giám Sát", "Admin"),
+                };
+                // Migration Lab 3 có một số tài khoản mẫu chưa từng được cấp mật khẩu.
+                var existing = (await context.Users.AsTracking().ToListAsync())
+                    .ToDictionary(u => u.Username, StringComparer.OrdinalIgnoreCase);
+                foreach (var account in accounts)
+                {
+                    if (!existing.TryGetValue(account.Username, out var user))
+                    {
+                        user = new User
+                        {
+                            Username = account.Username,
+                            FullName = account.FullName,
+                            Role = account.Role
+                        };
+                        context.Users.Add(user);
+                    }
+                    else if (user.Role != account.Role)
+                    {
+                        Console.WriteLine($"Bỏ qua {account.Username} vì vai trò hiện có khác đề bài.");
+                        continue;
+                    }
+
+                    if (string.IsNullOrEmpty(user.PasswordHash))
+                        user.PasswordHash = passwordHasher.HashPassword(user, labPassword);
                 }
 
-                // Băm mật khẩu trước khi lưu
-                user.PasswordHash =
-                    passwordHasher.HashPassword(
-                        user,
-                        defaultPassword);
-
-                updatedCount++;
-
-                Console.WriteLine(
-                    $"Dang khoi tao tai khoan: {user.Username}");
-            }
-
-            // Lưu thay đổi vào SQL Server
-            if (updatedCount > 0)
-            {
-                int savedRows =
-                    await context.SaveChangesAsync();
-
-                Console.WriteLine(
-                    $"So ban ghi da luu: {savedRows}");
-
-                Console.WriteLine(
-                    $"Da khoi tao mat khau cho " +
-                    $"{updatedCount} tai khoan.");
-            }
-            else
-            {
-                Console.WriteLine(
-                    "Khong co tai khoan mau can khoi tao.");
-            }
-
-            // ============================================
-            // 9. Kiểm tra lại dữ liệu sau khi lưu
-            // ============================================
-
-            context.ChangeTracker.Clear();
-
-            var savedUsers = await context.Users
-                .AsNoTracking()
-                .ToListAsync();
-
-            int validPasswords = 0;
-
-            foreach (var user in savedUsers)
-            {
-                if (!sampleUsernames.Contains(
-                    user.Username,
-                    StringComparer.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                if (string.IsNullOrWhiteSpace(
-                    user.PasswordHash))
-                {
-                    continue;
-                }
-
-                // Kiểm tra mật khẩu đã băm
-                var result =
-                    passwordHasher.VerifyHashedPassword(
-                        user,
-                        user.PasswordHash,
-                        defaultPassword);
-
-                if (result != PasswordVerificationResult.Failed)
-                {
-                    validPasswords++;
-                }
-            }
-
-            int remainingUsers = await context.Users
-                .AsNoTracking()
-                .CountAsync(u =>
-                    u.PasswordHash == null ||
-                    u.PasswordHash == "");
-
-            Console.WriteLine();
-            Console.WriteLine("========================================");
-            Console.WriteLine("       KET QUA SAU KHI CAP NHAT");
-            Console.WriteLine("========================================");
-
-            Console.WriteLine(
-                $"Tong tai khoan: {savedUsers.Count}");
-
-            Console.WriteLine(
-                $"Mat khau mau hop le: {validPasswords}");
-
-            Console.WriteLine(
-                $"Chua co mat khau: {remainingUsers}");
-
-            if (validPasswords == 15)
-            {
-                Console.WriteLine(
-                    "KHOI TAO MAT KHAU THANH CONG!");
-            }
-            else
-            {
-                Console.WriteLine(
-                    "Can kiem tra lai tai khoan mau!");
+                int initialized = await context.SaveChangesAsync();
+                Console.WriteLine($"Lab 4: đã khởi tạo {initialized} tài khoản mẫu.");
             }
         }
         else

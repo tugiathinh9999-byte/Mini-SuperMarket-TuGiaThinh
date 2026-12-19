@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MiniSupermarket.API.Data;
@@ -71,6 +71,7 @@ namespace MiniSupermarket.API.Controllers
         }
 
         // 4. Thêm mới nhóm hàng
+        [Authorize(Roles = "Admin,Warehouse")]
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] Category newCat)
         {
@@ -112,6 +113,7 @@ namespace MiniSupermarket.API.Controllers
         }
 
         // 5. Cập nhật nhóm hàng
+        [Authorize(Roles = "Admin,Warehouse")]
         [HttpPut("{id}")]
         public async Task<IActionResult> Update(
             int id, [FromBody] Category updateCat)
@@ -162,6 +164,7 @@ namespace MiniSupermarket.API.Controllers
         }
 
         // 6. Xóa nhóm hàng
+        [Authorize(Roles = "Admin,Warehouse")]
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id)
         {
