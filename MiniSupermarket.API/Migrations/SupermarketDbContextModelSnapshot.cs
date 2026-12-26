@@ -329,6 +329,9 @@ namespace MiniSupermarket.API.Migrations
                     b.Property<DateTime>("OrderDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<int>("RewardPoints")
+                        .HasColumnType("int");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -354,6 +357,7 @@ namespace MiniSupermarket.API.Migrations
                             OrderId = 1,
                             CustomerId = 1,
                             OrderDate = new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            RewardPoints = 0,
                             Status = "Đã thanh toán",
                             TotalAmount = 75000m,
                             UserId = 3
@@ -363,6 +367,7 @@ namespace MiniSupermarket.API.Migrations
                             OrderId = 2,
                             CustomerId = 2,
                             OrderDate = new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            RewardPoints = 0,
                             Status = "Đã thanh toán",
                             TotalAmount = 140000m,
                             UserId = 4
@@ -372,6 +377,7 @@ namespace MiniSupermarket.API.Migrations
                             OrderId = 3,
                             CustomerId = 3,
                             OrderDate = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            RewardPoints = 0,
                             Status = "Đã thanh toán",
                             TotalAmount = 190000m,
                             UserId = 5
@@ -381,6 +387,7 @@ namespace MiniSupermarket.API.Migrations
                             OrderId = 4,
                             CustomerId = 4,
                             OrderDate = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            RewardPoints = 0,
                             Status = "Đã thanh toán",
                             TotalAmount = 135000m,
                             UserId = 6
@@ -390,6 +397,7 @@ namespace MiniSupermarket.API.Migrations
                             OrderId = 5,
                             CustomerId = 5,
                             OrderDate = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            RewardPoints = 0,
                             Status = "Đã thanh toán",
                             TotalAmount = 48000m,
                             UserId = 7
@@ -399,6 +407,7 @@ namespace MiniSupermarket.API.Migrations
                             OrderId = 6,
                             CustomerId = 6,
                             OrderDate = new DateTime(2026, 12, 6, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            RewardPoints = 0,
                             Status = "Đã thanh toán",
                             TotalAmount = 40000m,
                             UserId = 8
@@ -408,6 +417,7 @@ namespace MiniSupermarket.API.Migrations
                             OrderId = 7,
                             CustomerId = 7,
                             OrderDate = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            RewardPoints = 0,
                             Status = "Đã thanh toán",
                             TotalAmount = 114000m,
                             UserId = 9
@@ -417,6 +427,7 @@ namespace MiniSupermarket.API.Migrations
                             OrderId = 8,
                             CustomerId = 8,
                             OrderDate = new DateTime(2026, 12, 8, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            RewardPoints = 0,
                             Status = "Đã thanh toán",
                             TotalAmount = 128000m,
                             UserId = 10
@@ -426,6 +437,7 @@ namespace MiniSupermarket.API.Migrations
                             OrderId = 9,
                             CustomerId = 9,
                             OrderDate = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            RewardPoints = 0,
                             Status = "Đã thanh toán",
                             TotalAmount = 56000m,
                             UserId = 11
@@ -435,6 +447,7 @@ namespace MiniSupermarket.API.Migrations
                             OrderId = 10,
                             CustomerId = 10,
                             OrderDate = new DateTime(2026, 12, 10, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            RewardPoints = 0,
                             Status = "Đã thanh toán",
                             TotalAmount = 90000m,
                             UserId = 12
@@ -444,6 +457,7 @@ namespace MiniSupermarket.API.Migrations
                             OrderId = 11,
                             CustomerId = 11,
                             OrderDate = new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            RewardPoints = 0,
                             Status = "Đã thanh toán",
                             TotalAmount = 580000m,
                             UserId = 13
@@ -453,6 +467,7 @@ namespace MiniSupermarket.API.Migrations
                             OrderId = 12,
                             CustomerId = 12,
                             OrderDate = new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            RewardPoints = 0,
                             Status = "Đã thanh toán",
                             TotalAmount = 80000m,
                             UserId = 14
@@ -462,6 +477,7 @@ namespace MiniSupermarket.API.Migrations
                             OrderId = 13,
                             CustomerId = 13,
                             OrderDate = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            RewardPoints = 0,
                             Status = "Đã thanh toán",
                             TotalAmount = 135000m,
                             UserId = 15
@@ -471,6 +487,7 @@ namespace MiniSupermarket.API.Migrations
                             OrderId = 14,
                             CustomerId = 14,
                             OrderDate = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            RewardPoints = 0,
                             Status = "Đã thanh toán",
                             TotalAmount = 220000m,
                             UserId = 2
@@ -480,6 +497,7 @@ namespace MiniSupermarket.API.Migrations
                             OrderId = 15,
                             CustomerId = 15,
                             OrderDate = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            RewardPoints = 0,
                             Status = "Đã thanh toán",
                             TotalAmount = 170000m,
                             UserId = 3

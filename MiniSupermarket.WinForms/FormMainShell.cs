@@ -26,6 +26,7 @@ public sealed class FormMainShell : Form
     {
         "POS" or "Customer" => role is "Admin" or "Cashier",
         "Category" or "Product" => role is "Admin" or "Warehouse",
+        "Orders" or "ScanReceipt" => role == "Cashier",
         "Reports" or "UserManage" => role == "Admin",
         _ => false
     };
@@ -79,6 +80,8 @@ public sealed class FormMainShell : Form
         var categories = AddPage("Category", "Nhóm hàng", () => new FormCategoryManagement());
         var products = AddPage("Product", "Sản phẩm", () => new FormProductManagement());
         AddPage("Customer", "Khách hàng", () => new FormCustomerManagement());
+        AddPage("Orders", "Quản lý hóa đơn", () => new FormOrderManagement());
+        AddPage("ScanReceipt", "Quét mã vạch", () => new FormReceiptScanner());
         var reports = AddButton("Reports", "Báo cáo nhanh");
         reports.Click += btnReports_Click;
         AddPage("UserManage", "Tài khoản", () => new FormUserManagement());
@@ -187,6 +190,8 @@ public sealed class FormMainShell : Form
             "Category" => ("Quản lý nhóm hàng", "Thêm, sửa, xóa và quản lý nhóm hàng."),
             "Product" => ("Quản lý sản phẩm", "Quản lý thông tin, giá bán và tồn kho sản phẩm."),
             "Customer" => ("Quản lý khách hàng", "Quản lý thông tin khách hàng và điểm tích lũy."),
+            "Orders" => ("Quản lý hóa đơn", "Xem hóa đơn bạn đã lập, tìm theo số phiếu, khách hàng hoặc ngày bán."),
+            "ScanReceipt" => ("Quét mã vạch hóa đơn", "Quét mã trên phiếu để xem chi tiết và in lại hóa đơn."),
             "Reports" => ("Báo cáo nhanh", "Thống kê doanh thu, hóa đơn và sản phẩm bán chạy theo ngày."),
             "UserManage" => ("Quản lý tài khoản", "Quản lý tài khoản nhân viên và phân quyền hệ thống."),
             _ => ("Bán hàng tại quầy (POS)", "Quét mã vạch bằng Enter hoặc tìm sản phẩm theo tên.")

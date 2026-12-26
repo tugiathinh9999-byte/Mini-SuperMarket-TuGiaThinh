@@ -92,6 +92,7 @@ builder.Services.AddAuthentication(options =>
 builder.Services.AddAuthorization();
 
 // Đăng ký Controllers
+builder.Services.AddScoped<OrderTransactions>();
 builder.Services.AddControllers();
 
 // Đăng ký Swagger

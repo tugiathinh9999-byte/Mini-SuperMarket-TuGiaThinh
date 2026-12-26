@@ -10,6 +10,8 @@ using MiniSupermarket.API.Controllers;
 using MiniSupermarket.API.Data;
 using MiniSupermarket.WinForms;
 
+if (args is ["--lab5"]) { await Lab5Checks.Run(); return; }
+
 // Khởi tạo form trên luồng STA, không mở cửa sổ hay gửi lệnh ghi dữ liệu.
 Exception? uiFailure = null;
 var ui = new Thread(() =>
@@ -43,6 +45,37 @@ var ui = new Thread(() =>
         if (!pos.Controls.Find("lblChangeAmount", true).Single().Text.StartsWith("Thiếu"))
             throw new Exception("Insufficient cash");
         WorkspaceChecks.Run(shell, pos, categories, products, customers, report, users);
+        SessionManager.CurrentRole = "Cashier";
+        using var orders = new FormOrderManagement();
+        using var scanner = new FormReceiptScanner();
+        using var scanHost = new Panel { BindingContext = new BindingContext(), Size = new Size(950, 550) };
+        scanHost.Controls.Add(scanner.Controls.OfType<TableLayoutPanel>().Single());
+        scanHost.CreateControl();
+        var field = (TextBox)scanHost.Controls.Find("txtReceiptBarcode", true).Single();
+        var matches = (DataGridView)scanHost.Controls.Find("dgvReceiptMatches", true).Single();
+        var print = scanHost.Controls.Find("btnReprint", true).Single();
+        var show = scanner.GetType().GetMethod("ShowMatches", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        field.Text = "HD00000000??";
+        show.Invoke(scanner, [field.Text, new List<OrderDto> { new() { OrderId = 14 }, new() { OrderId = 25 },
+            new() { OrderId = 110 } }]);
+        if (!matches.Visible || matches.Rows.Count != 2 || print.Enabled || matches.SelectedRows.Count != 0 ||
+            matches.Rows[0].Cells["OrderId"].FormattedValue.ToString() != "HD0000000014")
+            throw new Exception("Receipt candidates");
+        field.Text = "HD??????0014";
+        if (matches.Visible || matches.Rows.Count != 0 || print.Enabled)
+            throw new Exception("Stale receipt candidates");
+        show.Invoke(scanner, [field.Text, new List<OrderDto> { new() { OrderId = 14 } }]);
+        if (matches.Rows.Count != 1 || print.Enabled) throw new Exception("Manual selection required");
+        scanner.Controls.Add(scanHost.Controls.OfType<TableLayoutPanel>().Single());
+        Console.WriteLine("Receipt candidate grid and print guard OK");
+        using var cashierShell = new FormMainShell("Cashier");
+        if (scanner.Controls.Find("txtReceiptBarcode", true).Length != 1 ||
+            orders.Controls.Find("txtReceiptBarcode", true).Length != 0 ||
+            cashierShell.Controls.Find("btnScanReceipt", true).Length != 1 ||
+            cashierShell.Controls.Find("btnOrders", true).Length != 1)
+            throw new Exception("Separate receipt pages");
+        if (orders.Controls.Find("btnReprint", true).Length != 1)
+            throw new Exception("Reprint control");
     }
     catch (Exception ex)
     {
@@ -57,17 +90,17 @@ ui.SetApartmentState(ApartmentState.STA);
 ui.Start();
 ui.Join();
 if (uiFailure != null) throw new Exception("WinForms", uiFailure);
-Console.WriteLine("8 forms, cart, totals and change OK");
+Console.WriteLine("10 forms, cart, totals and change OK");
 
 var allowed = typeof(FormMainShell).GetMethod("Allowed", BindingFlags.NonPublic | BindingFlags.Static)!;
 string[] pages = ["POS", "Category", "Product", "Customer", "Reports", "UserManage"];
 foreach (var (role, expected) in new Dictionary<string, string[]>
 {
-    ["Admin"] = pages, ["Cashier"] = ["POS", "Customer"],
+    ["Admin"] = pages, ["Cashier"] = ["POS", "Customer", "Orders", "ScanReceipt"],
     ["Warehouse"] = ["Category", "Product"], ["Unknown"] = []
 })
 {
-    foreach (var page in pages.Concat(["Unknown", "Orders", "Statistics"]))
+    foreach (var page in pages.Concat(["Unknown", "Orders", "ScanReceipt", "Statistics"]))
         if ((bool)allowed.Invoke(null, [role, page])! != expected.Contains(page))
             throw new Exception($"{role} / {page}");
     Console.WriteLine($"{role} OK");
@@ -96,7 +129,12 @@ var checks = new (Type Controller, string Action, string[] Roles)[]
     (typeof(CustomersController), "GetAll", ["Admin", "Cashier"]),
     (typeof(OrdersController), "Create", ["Admin", "Cashier"]),
     (typeof(OrdersController), "QuickReport", ["Admin"]),
-    (typeof(OrdersController), "FilterByDate", ["Admin"]),
+    (typeof(OrdersController), "FilterByDate", ["Admin", "Cashier"]),
+    (typeof(OrdersController), "GetAll", ["Admin", "Cashier"]),
+    (typeof(OrdersController), "GetById", ["Admin", "Cashier"]),
+    (typeof(OrdersController), "GetDetails", ["Admin", "Cashier"]),
+    (typeof(OrdersController), "Search", ["Admin", "Cashier"]),
+    (typeof(OrdersController), "CancelOrder", ["Admin"]),
     (typeof(OrdersController), "GetStatistics", ["Admin"]),
     (typeof(UsersController), "GetAll", ["Admin"]),
     (typeof(UsersController), "Create", ["Admin"]),
@@ -120,6 +158,31 @@ foreach (var (controller, method, roles) in checks)
 }
 Console.WriteLine($"{checks.Length * 4} authorization checks OK");
 
+// Kiểm tra mã vạch với bộ giải mã Code 128 độc lập với thao tác nhập bàn phím.
+var printer = typeof(FormPOS).Assembly.GetType("MiniSupermarket.WinForms.ReceiptPrinter")!;
+const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+foreach (int id in new[] { 1, 12345, int.MaxValue })
+{
+    var code = (string)printer.GetMethod("Encode", flags)!.Invoke(null, [id])!;
+    var bars = (ZXing.Common.BitMatrix)printer.GetMethod("Barcode", flags)!.Invoke(null, [code])!;
+    var scanned = new ZXing.OneD.Code128Reader().decodeRow(0, bars.getRow(0, null), null);
+    object?[] data = [scanned?.Text, 0];
+    var parse = printer.GetMethod("TryParse", flags)!;
+    if (scanned?.Text != code || !(bool)parse.Invoke(null, data)! || (int)data[1]! != id ||
+        (bool)parse.Invoke(null, [code[..^1], 0])!)
+        throw new Exception("Code 128");
+}
+Console.WriteLine("Code 128 round trip and truncated input OK");
+
+bool Matches(string pattern, int id) =>
+    (bool)printer.GetMethod("Matches", flags)!.Invoke(null, [pattern, id])!;
+if (!Matches("HD00000000??", 14) || !Matches("HD00000000??", 99) ||
+    Matches("HD00000000??", 100) || !Matches("HD??????0014", 10014) ||
+    Matches("HD??????0014", 15) || !Matches("HD0000000?14", 314) ||
+    Matches("HD00000000", 14) || Matches("HD??????????", 14) || Matches("HD00000000*4", 14))
+    throw new Exception("Partial barcode");
+Console.WriteLine("Partial barcode matching OK");
+
 if (args.Length == 1)
 {
     var options = new DbContextOptionsBuilder<SupermarketDbContext>()
@@ -136,6 +199,34 @@ if (args.Length == 1)
         throw new Exception("Barcode lookup");
     Console.WriteLine("Barcode + POS DTO OK");
     var controller = new OrdersController(db, NullLogger<OrdersController>.Instance);
+    var sample = await db.Orders.AsNoTracking().FirstAsync();
+    void Cashier(int userId)
+    {
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity([
+                    new Claim(ClaimTypes.Role, "Cashier"),
+                    new Claim(ClaimTypes.NameIdentifier, userId.ToString())], "Lab4"))
+            }
+        };
+    }
+    Cashier(sample.UserId);
+    if (await controller.GetById(sample.OrderId) is not OkObjectResult ||
+        await controller.GetDetails(sample.OrderId) is not OkObjectResult)
+        throw new Exception("Own order");
+    Cashier(sample.UserId == 1 ? 2 : 1);
+    if (await controller.GetById(sample.OrderId) is not NotFoundObjectResult ||
+        await controller.GetDetails(sample.OrderId) is not NotFoundObjectResult)
+        throw new Exception("Order visibility");
+    foreach (var response in new[] { await controller.GetAll(), await controller.Search(sample.OrderId.ToString()),
+        await controller.FilterByDate(sample.OrderDate, sample.OrderDate) })
+    {
+        var rows = (IEnumerable<OrderResponseDto>)((OkObjectResult)response).Value!;
+        if (rows.Any(o => o.UserId == sample.UserId)) throw new Exception("Order filter");
+    }
+    Console.WriteLine("Cashier receipt isolation OK");
     var result = (OkObjectResult)await controller.QuickReport(DateTime.ParseExact(args[0], "yyyy-MM-dd", null));
     Console.WriteLine(JsonSerializer.Serialize(result.Value));
 }

@@ -183,6 +183,12 @@ internal static partial class UITheme
             case "Add": Line(12, 4, 12, 20); Line(4, 12, 20, 12); break;
             case "Check": Line(3, 12, 9, 18, 21, 5); break;
             case "Money": g.DrawRectangle(pen, 2, 5, 20, 14); Circle(9, 9, 6); break;
+            case "ScanReceipt":
+                Line(2, 8, 2, 4, 6, 4); Line(18, 4, 22, 4, 22, 8);
+                Line(2, 16, 2, 20, 6, 20); Line(18, 20, 22, 20, 22, 16);
+                foreach (int x in new[] { 6, 9, 10, 13, 17, 18 }) Line(x, 8, x, 16);
+                break;
+            case "Orders":
             case "Bill": Line(5, 2, 19, 2, 19, 21, 15, 19, 12, 21, 9, 19, 5, 21, 5, 2);
                 Line(9, 8, 15, 8); Line(9, 12, 15, 12); break;
             case "Lock": g.DrawRectangle(pen, 5, 10, 14, 11); g.DrawArc(pen, 8, 3, 8, 14, 180, 180); break;

@@ -1,3 +1,4 @@
+using static MiniSupermarket.WinForms.UITheme;
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -48,6 +49,85 @@ namespace MiniSupermarket.WinForms
             dgvOrders.CellClick += dgvOrders_CellClick;
 
             txtKeyword.KeyDown += txtKeyword_KeyDown;
+            BuildWorkspace();
+        }
+
+        private readonly Button reprint = new() { Enabled = false, Name = "btnReprint" };
+
+        private void BuildWorkspace()
+        {
+            Prepare(this, 980, 555);
+            Grid(dgvOrders);
+            Grid(dgvOrderDetails);
+            txtKeyword.PlaceholderText = "Tìm theo số hóa đơn, tên khách hàng hoặc SĐT";
+            var search = Table([-100, 109, 110, 116], [-100], Field(txtKeyword),
+                Style(btnSearch, "Tìm", "Search", true), Style(btnLoad, "Tải lại", "Load"),
+                Style(btnClear, "Làm mới"));
+            var dates = Table([85, 152, 90, 152, 135, -100], [-100],
+                Caption("Từ ngày"), Field(dtpFromDate), Caption("Đến ngày"), Field(dtpToDate),
+                Style(btnFilterDate, "Lọc ngày"), Summary(lblTotalOrders));
+            var details = Table([-1, -1, -1, -1], [-100], Summary(lblOrderId), Summary(lblCustomer),
+                Summary(lblEmployee), Summary(lblStatus));
+            var footer = Table([-1, -2, 150, 190], [-100], Summary(lblTotalQuantity),
+                Summary(lblTotalAmount), Style(btnCancelOrder, "Hủy hóa đơn", danger: true),
+                Style(reprint, "In lại hóa đơn", "Bill", true));
+            reprint.Click += Reprint_Click;
+            var layout = Table([-100], [50, 46, -52, 36, -48, 52], search, dates,
+                dgvOrders, details, dgvOrderDetails, footer);
+            layout.BackColor = Color.White;
+            layout.Padding = Gap(10);
+            ApplyPermissions();
+            Finish(this, layout);
+
+            static Label Summary(Label label)
+            {
+                label.AutoSize = false;
+                label.AutoEllipsis = true;
+                label.Dock = DockStyle.Fill;
+                label.Font = Face(10, true);
+                label.BackColor = Color.White;
+                label.ForeColor = Ink;
+                label.TextAlign = ContentAlignment.MiddleLeft;
+                return label;
+            }
+        }
+
+
+
+        private async void Reprint_Click(object? sender, EventArgs e)
+        {
+            if (_isBusy || _selectedOrder is not { Status: "Đã thanh toán" } selected) return;
+            try
+            {
+                SetBusy(true);
+                // Đọc lại trạng thái và đơn giá lúc bán, không tạo giao dịch mới.
+                using var response = await SendApiAsync(HttpMethod.Get, $"Orders/{selected.OrderId}");
+                if (IsDisposed) return;
+                if (!response.IsSuccessStatusCode)
+                {
+                    ClearOrderDetails();
+                    await ShowApiErrorAsync(response);
+                    return;
+                }
+                var receipt = await response.Content.ReadFromJsonAsync<ReceiptData>();
+                if (IsDisposed) return;
+                if (receipt?.Order is not { Status: "Đã thanh toán" } order ||
+                    order.OrderId != selected.OrderId || receipt.Details is not { Count: > 0 })
+                {
+                    ClearOrderDetails();
+                    RetailDialog.Show("Không thể in lại. Hãy tải lại danh sách và kiểm tra trạng thái hóa đơn.");
+                    return;
+                }
+                ReceiptPrinter.Reprint(this, receipt);
+            }
+            catch (Exception ex)
+            {
+                if (!IsDisposed) RetailDialog.Show("Không thể tải hóa đơn để in lại. " + ex.Message);
+            }
+            finally
+            {
+                if (!IsDisposed) SetBusy(false);
+            }
         }
 
         // ============================================
@@ -61,7 +141,7 @@ namespace MiniSupermarket.WinForms
             if (string.IsNullOrWhiteSpace(
                 SessionManager.JwtToken))
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Vui lòng đăng nhập hệ thống!");
 
                 Close();
@@ -69,9 +149,9 @@ namespace MiniSupermarket.WinForms
             }
 
             // Kiểm tra quyền truy cập
-            if (!IsAdmin)
+            if (SessionManager.CurrentRole is not ("Admin" or "Cashier"))
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Bạn không có quyền quản lý hóa đơn!");
 
                 Close();
@@ -88,6 +168,7 @@ namespace MiniSupermarket.WinForms
 
             // Tải danh sách hóa đơn
             await LoadOrdersAsync();
+            if (!IsDisposed) txtKeyword.Focus();
         }
 
         // ============================================
@@ -142,7 +223,7 @@ namespace MiniSupermarket.WinForms
             if (response.StatusCode ==
                 System.Net.HttpStatusCode.Unauthorized)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại!",
                     "Thông báo",
                     MessageBoxButtons.OK,
@@ -155,7 +236,7 @@ namespace MiniSupermarket.WinForms
             if (response.StatusCode ==
                 System.Net.HttpStatusCode.Forbidden)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Bạn không có quyền thực hiện chức năng này!",
                     "Phân quyền",
                     MessageBoxButtons.OK,
@@ -188,7 +269,7 @@ namespace MiniSupermarket.WinForms
                 // Giữ thông báo lỗi mặc định
             }
 
-            MessageBox.Show(
+            RetailDialog.Show(
                 message,
                 "Thông báo",
                 MessageBoxButtons.OK,
@@ -201,7 +282,11 @@ namespace MiniSupermarket.WinForms
 
         private void SetBusy(bool busy)
         {
+            if (IsDisposed) return;
             _isBusy = busy;
+            txtKeyword.ReadOnly = busy;
+            reprint.Enabled = !busy && _selectedOrder?.Status == "Đã thanh toán" &&
+                dgvOrderDetails.Rows.Count > 0;
 
             btnLoad.Enabled = !busy;
 
@@ -228,7 +313,7 @@ namespace MiniSupermarket.WinForms
         // ============================================
 
         private async Task LoadOrdersAsync(
-            string endpoint = "Orders")
+            string endpoint = "Orders", int? exactId = null)
         {
             try
             {
@@ -251,6 +336,8 @@ namespace MiniSupermarket.WinForms
                     .ReadFromJsonAsync<List<OrderDto>>()
                     ?? new List<OrderDto>();
 
+                if (IsDisposed) return;
+                if (exactId.HasValue) orders = orders.Where(o => o.OrderId == exactId.Value).ToList();
                 dgvOrders.DataSource = orders;
 
                 FormatOrdersGrid();
@@ -261,9 +348,14 @@ namespace MiniSupermarket.WinForms
                 lblTotalOrders.Text =
                     $"Tổng số hóa đơn: {orders.Count}";
 
+                if (orders.Count == 1 && exactId.HasValue)
+                {
+                    dgvOrders.Rows[0].Selected = true;
+                    await SelectOrderAsync(orders[0]);
+                }
                 if (orders.Count == 0)
                 {
-                    MessageBox.Show(
+                    RetailDialog.Show(
                         "Không tìm thấy hóa đơn phù hợp!",
                         "Thông báo",
                         MessageBoxButtons.OK,
@@ -272,7 +364,7 @@ namespace MiniSupermarket.WinForms
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Lỗi tải danh sách hóa đơn: " + ex.Message,
                     "Lỗi",
                     MessageBoxButtons.OK,
@@ -407,6 +499,11 @@ namespace MiniSupermarket.WinForms
                 return;
             }
 
+            await SelectOrderAsync(order);
+        }
+
+        private async Task SelectOrderAsync(OrderDto order)
+        {
             // Lưu hóa đơn đang chọn
             _selectedOrder = order;
 
@@ -498,7 +595,7 @@ namespace MiniSupermarket.WinForms
 
                 if (details.Count == 0)
                 {
-                    MessageBox.Show(
+                    RetailDialog.Show(
                         "Hóa đơn không có sản phẩm!",
                         "Thông báo",
                         MessageBoxButtons.OK,
@@ -509,7 +606,7 @@ namespace MiniSupermarket.WinForms
             {
                 ClearOrderDetails();
 
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Lỗi tải chi tiết hóa đơn: " +
                     ex.Message,
                     "Lỗi",
@@ -646,9 +743,19 @@ namespace MiniSupermarket.WinForms
                 return;
             }
 
-            await LoadOrdersAsync(
-                "Orders/search?keyword=" +
-                Uri.EscapeDataString(keyword));
+            int? exactId = null;
+            if (!keyword.StartsWith('0') && int.TryParse(keyword.TrimStart('#'),
+                NumberStyles.None, CultureInfo.InvariantCulture, out int manual) && manual > 0)
+            {
+                exactId = manual;
+            }
+            string query = exactId?.ToString(CultureInfo.InvariantCulture) ?? keyword;
+            await LoadOrdersAsync("Orders/search?keyword=" + Uri.EscapeDataString(query), exactId);
+            if (!IsDisposed)
+            {
+                txtKeyword.Focus();
+                txtKeyword.SelectAll();
+            }
         }
 
         // ============================================
@@ -685,7 +792,7 @@ namespace MiniSupermarket.WinForms
             // Kiểm tra khoảng thời gian
             if (fromDate > toDate)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Ngày bắt đầu không được lớn hơn ngày kết thúc!",
                     "Thông báo",
                     MessageBoxButtons.OK,
@@ -724,7 +831,7 @@ namespace MiniSupermarket.WinForms
             // Kiểm tra quyền Admin
             if (!IsAdmin)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Bạn không có quyền hủy hóa đơn!",
                     "Phân quyền",
                     MessageBoxButtons.OK,
@@ -736,7 +843,7 @@ namespace MiniSupermarket.WinForms
             // Kiểm tra hóa đơn đang chọn
             if (_selectedOrder == null)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Vui lòng chọn hóa đơn cần hủy!",
                     "Thông báo",
                     MessageBoxButtons.OK,
@@ -750,7 +857,7 @@ namespace MiniSupermarket.WinForms
                     is not OrderDto selectedRow ||
                 selectedRow.OrderId != _selectedOrder.OrderId)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Vui lòng nhấn chọn lại dòng hóa đơn cần hủy!");
 
                 return;
@@ -759,7 +866,7 @@ namespace MiniSupermarket.WinForms
             // Kiểm tra hóa đơn đã hủy
             if (_selectedOrder.Status == "Đã hủy")
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Hóa đơn đã được hủy trước đó!",
                     "Thông báo",
                     MessageBoxButtons.OK,
@@ -770,7 +877,7 @@ namespace MiniSupermarket.WinForms
 
             if (_selectedOrder.Status != "Đã thanh toán")
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Trạng thái hóa đơn không cho phép hủy!");
 
                 return;
@@ -779,7 +886,7 @@ namespace MiniSupermarket.WinForms
             int orderId = _selectedOrder.OrderId;
 
             // Xác nhận hủy hóa đơn
-            var result = MessageBox.Show(
+            var result = RetailDialog.Show(
                 "XÁC NHẬN HỦY HÓA ĐƠN\n\n" +
 
                 $"Mã hóa đơn: {_selectedOrder.OrderId}\n" +
@@ -819,7 +926,7 @@ namespace MiniSupermarket.WinForms
 
                 if (response.IsSuccessStatusCode)
                 {
-                    MessageBox.Show(
+                    RetailDialog.Show(
                         "Hủy hóa đơn và hoàn lại tồn kho thành công!",
                         "Thông báo",
                         MessageBoxButtons.OK,
@@ -838,7 +945,7 @@ namespace MiniSupermarket.WinForms
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                RetailDialog.Show(
                     "Không xác nhận được kết quả hủy hóa đơn.\n" +
                     "Vui lòng tải lại danh sách để kiểm tra.\n\n" +
                     ex.Message,
@@ -883,6 +990,7 @@ namespace MiniSupermarket.WinForms
 
         private void ClearOrderDetails()
         {
+            reprint.Enabled = false;
             _selectedOrder = null;
 
             dgvOrderDetails.DataSource = null;

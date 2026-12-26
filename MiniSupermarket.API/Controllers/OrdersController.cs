@@ -68,10 +68,21 @@ namespace MiniSupermarket.API.Controllers
                 select sales.Key.ProductName).FirstOrDefaultAsync();
             return Ok(new { totalOrders = totals?.Count ?? 0, totalRevenue = totals?.Revenue ?? 0, bestSeller });
         }
+        // Giới hạn ngay trong truy vấn SQL, không nhận mã thu ngân từ máy khách.
+        private IQueryable<Order> VisibleOrders()
+        {
+            var orders = _context.Orders.AsNoTracking();
+            if (User.IsInRole("Admin")) return orders;
+            int userId = GetCurrentUserId();
+            return User.IsInRole("Cashier") && userId > 0
+                ? orders.Where(o => o.UserId == userId)
+                : orders.Where(_ => false);
+        }
+
         private IQueryable<OrderResponseDto> GetOrderQuery()
         {
             return
-                from order in _context.Orders.AsNoTracking()
+                from order in VisibleOrders()
 
                 join customer in _context.Customers
                     on order.CustomerId equals customer.CustomerId
@@ -141,7 +152,6 @@ namespace MiniSupermarket.API.Controllers
         // GET /api/Orders
         // ============================================
 
-        [Authorize(Roles = "Admin")]
         [HttpGet]
         public async Task<IActionResult> GetAll()
         {
@@ -157,7 +167,6 @@ namespace MiniSupermarket.API.Controllers
         // GET /api/Orders/{id}
         // ============================================
 
-        [Authorize(Roles = "Admin")]
         [HttpGet("{id:int}")]
         public async Task<IActionResult> GetById(int id)
         {
@@ -188,11 +197,10 @@ namespace MiniSupermarket.API.Controllers
         // GET /api/Orders/{id}/details
         // ============================================
 
-        [Authorize(Roles = "Admin")]
         [HttpGet("{id:int}/details")]
         public async Task<IActionResult> GetDetails(int id)
         {
-            bool orderExists = await _context.Orders
+            bool orderExists = await VisibleOrders()
                 .AnyAsync(o => o.OrderId == id);
 
             if (!orderExists)
@@ -215,7 +223,6 @@ namespace MiniSupermarket.API.Controllers
         // GET /api/Orders/search
         // ============================================
 
-        [Authorize(Roles = "Admin")]
         [HttpGet("search")]
         public async Task<IActionResult> Search(
             [FromQuery] string keyword)
@@ -307,7 +314,6 @@ namespace MiniSupermarket.API.Controllers
         // GET /api/Orders/filter-date
         // ============================================
 
-        [Authorize(Roles = "Admin")]
         [HttpGet("filter-date")]
         public async Task<IActionResult> FilterByDate(
             [FromQuery] DateTime fromDate,
@@ -349,451 +355,29 @@ namespace MiniSupermarket.API.Controllers
         // ============================================
 
         [HttpPost]
-        public async Task<IActionResult> Create(
-            [FromBody] CreateOrderDto request)
+        public async Task<IActionResult> Create([FromBody] CreateOrderDto request,
+            [FromServices] OrderTransactions transactions)
         {
-            // Lấy nhân viên đang đăng nhập
-            int userId = GetCurrentUserId();
-
-            if (userId <= 0)
+            if (request.Items is null || request.Items.Any(i => i == null))
+                return BadRequest("Giỏ hàng không hợp lệ.");
+            var result = await transactions.Sell(User, new CheckoutRequestDto
             {
-                return Unauthorized(new
-                {
-                    message = "Không xác định được nhân viên đăng nhập!"
-                });
-            }
-
-            // Kiểm tra danh sách sản phẩm
-            if (request.Items == null ||
-                request.Items.Count == 0)
-            {
-                return BadRequest(new
-                {
-                    message = "Hóa đơn phải có ít nhất một sản phẩm!"
-                });
-            }
-
-            // Kiểm tra số lượng sản phẩm
-            if (request.Items.Any(item =>
-                item == null ||
-                item.ProductId <= 0 ||
-                item.Quantity <= 0))
-            {
-                return BadRequest(new
-                {
-                    message = "Mã sản phẩm và số lượng phải lớn hơn 0!"
-                });
-            }
-
-            // Gộp sản phẩm trùng nhau
-            var items = request.Items
-                .GroupBy(item => item.ProductId)
-                .Select(group => new
-                {
-                    ProductId = group.Key,
-
-                    Quantity = group.Sum(
-                        item => (long)item.Quantity)
-                })
-                .OrderBy(item => item.ProductId)
-                .ToList();
-
-            // Kiểm tra giới hạn số lượng
-            if (items.Any(item =>
-                item.Quantity > int.MaxValue))
-            {
-                return BadRequest(new
-                {
-                    message = "Số lượng sản phẩm quá lớn!"
-                });
-            }
-
-            // Bắt đầu giao dịch
-            await using var transaction =
-                await _context.Database.BeginTransactionAsync();
-
-            try
-            {
-                // Kiểm tra nhân viên
-                var employee = await _context.Users
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(u =>
-                        u.UserId == userId);
-
-                if (employee == null ||
-                    !employee.IsActive ||
-                    (employee.Role != "Admin" &&
-                     employee.Role != "Cashier"))
-                {
-                    return StatusCode(403, new
-                    {
-                        message = "Tài khoản không hợp lệ hoặc đã bị khóa!"
-                    });
-                }
-
-                // Khóa theo số điện thoại để hai quầy không tạo trùng khách vãng lai.
-                int customerId = request.CustomerId;
-                if (customerId == 0)
-                {
-                    var guest = await _context.Customers.FromSqlInterpolated(
-                        $"SELECT * FROM [Customers] WITH (UPDLOCK, HOLDLOCK) WHERE PhoneNumber = {Customer.GuestPhone}")
-                        .SingleOrDefaultAsync();
-                    if (guest == null)
-                    {
-                        guest = new Customer
-                        {
-                            CustomerName = "Khách vãng lai",
-                            PhoneNumber = Customer.GuestPhone
-                        };
-                        _context.Customers.Add(guest);
-                        await _context.SaveChangesAsync();
-                    }
-                    customerId = guest.CustomerId;
-                }
-                else if (!await _context.Customers.AnyAsync(c => c.CustomerId == customerId))
-                {
-                    return BadRequest(new { message = "Khách hàng không tồn tại!" });
-                }
-
-                decimal totalAmount = 0;
-
-                var details = new List<OrderDetail>();
-
-                // Duyệt danh sách sản phẩm
-                foreach (var item in items)
-                {
-                    int quantity = (int)item.Quantity;
-
-                    var product = await _context.Products
-                        .AsNoTracking()
-                        .FirstOrDefaultAsync(p =>
-                            p.ProductId == item.ProductId);
-
-                    // Kiểm tra sản phẩm tồn tại
-                    if (product == null)
-                    {
-                        return BadRequest(new
-                        {
-                            message =
-                                $"Sản phẩm mã {item.ProductId} không tồn tại!"
-                        });
-                    }
-
-                    // Kiểm tra giá bán
-                    if (product.Price <= 0)
-                    {
-                        return BadRequest(new
-                        {
-                            message =
-                                $"Giá bán của {product.ProductName} không hợp lệ!"
-                        });
-                    }
-
-                    // Kiểm tra tồn kho
-                    if (product.StockQuantity < quantity)
-                    {
-                        return Conflict(new
-                        {
-                            message =
-                                $"Sản phẩm {product.ProductName} không đủ hàng! " +
-                                $"Tồn kho hiện tại: {product.StockQuantity}"
-                        });
-                    }
-
-                    // Trừ tồn kho có điều kiện
-                    // Tránh bán vượt tồn kho khi nhiều người cùng mua
-                    int affectedRows = await _context.Products
-                        .Where(p =>
-                            p.ProductId == item.ProductId &&
-                            p.StockQuantity >= quantity &&
-                            p.Price == product.Price)
-                        .ExecuteUpdateAsync(setters => setters
-                            .SetProperty(
-                                p => p.StockQuantity,
-                                p => p.StockQuantity - quantity));
-
-                    if (affectedRows == 0)
-                    {
-                        return Conflict(new
-                        {
-                            message =
-                                $"Giá hoặc tồn kho của {product.ProductName} " +
-                                "đã thay đổi. Vui lòng tải lại dữ liệu!"
-                        });
-                    }
-
-                    // Tính thành tiền
-                    decimal subTotal =
-                        product.Price * quantity;
-
-                    // Tính tổng tiền hóa đơn
-                    totalAmount += subTotal;
-
-                    if (totalAmount >= 10000000000000000m)
-                    {
-                        return BadRequest(new
-                        {
-                            message = "Tổng tiền hóa đơn vượt giới hạn cho phép!"
-                        });
-                    }
-
-                    // Tạo chi tiết hóa đơn
-                    details.Add(new OrderDetail
-                    {
-                        ProductId = product.ProductId,
-
-                        Quantity = quantity,
-
-                        UnitPrice = product.Price,
-
-                        SubTotal = subTotal
-                    });
-                }
-
-                // Giao dịch chưa commit sẽ tự hoàn tồn kho khi giá đã thay đổi.
-                if (request.ExpectedTotal.HasValue && request.ExpectedTotal.Value != totalAmount)
-                {
-                    return Conflict(new { message = "Giá bán đã thay đổi. Hãy tải lại và cập nhật giỏ hàng." });
-                }
-
-                var order = new Order
-                {
-                    CustomerId = customerId,
-
-                    UserId = userId,
-
-                    OrderDate = DateTime.UtcNow.AddHours(7),
-
-                    TotalAmount = totalAmount,
-
-                    Status = PaidStatus
-                };
-
-                _context.Orders.Add(order);
-
-                // Lưu hóa đơn để lấy OrderId tự động tăng
-                await _context.SaveChangesAsync();
-
-                // Gán OrderId cho các chi tiết hóa đơn
-                foreach (var detail in details)
-                {
-                    detail.OrderId = order.OrderId;
-                }
-
-                // Lưu danh sách chi tiết hóa đơn
-                _context.OrderDetails.AddRange(details);
-
-                await _context.SaveChangesAsync();
-
-                // Xác nhận giao dịch
-                await transaction.CommitAsync();
-
-                return CreatedAtAction(
-                    nameof(GetById),
-                    new { id = order.OrderId },
-                    new
-                    {
-                        success = true,
-
-                        message = "Tạo hóa đơn thành công!",
-
-                        orderId = order.OrderId,
-
-                        customerId = order.CustomerId,
-
-                        userId = order.UserId,
-
-                        employeeName = employee.FullName,
-
-                        orderDate = order.OrderDate,
-
-                        totalAmount = order.TotalAmount,
-
-                        status = order.Status,
-
-                        details = details
-                    });
-            }
-            catch (Exception ex)
-            {
-                // Hoàn tác giao dịch khi có lỗi
-                await transaction.RollbackAsync();
-
-                _logger.LogError(
-                    ex,
-                    "Lỗi khi tạo hóa đơn bán hàng.");
-
-                return StatusCode(500, new
-                {
-                    message = "Có lỗi khi tạo hóa đơn. Vui lòng thử lại!"
-                });
-            }
+                CustomerId = request.CustomerId,
+                ExpectedTotal = request.ExpectedTotal,
+                Items = request.Items.Select(i => new CartItemCheckoutDto
+                    { ProductId = i.ProductId, Quantity = i.Quantity }).ToList()
+            }, legacy: true);
+            if (result is OkObjectResult { Value: CheckoutResult sale })
+                return CreatedAtAction(nameof(GetById), new { id = sale.OrderId }, sale);
+            return result;
         }
 
-        // ============================================
-        // 9. Hủy hóa đơn và hoàn lại tồn kho
-        // PATCH /api/Orders/{id}/cancel
-        // ============================================
-
+        // 9. Hủy nhưng giữ lịch sử hóa đơn
         [HttpPatch("{id:int}/cancel")]
         [Authorize(Roles = "Admin")]
-        public async Task<IActionResult> CancelOrder(int id)
-        {
-            int currentUserId = GetCurrentUserId();
+        public Task<IActionResult> CancelOrder(int id, [FromServices] OrderTransactions transactions) =>
+            transactions.Cancel(User, id, remove: false);
 
-            if (currentUserId <= 0)
-            {
-                return Unauthorized();
-            }
-
-            // Kiểm tra quyền Admin hiện tại
-            bool activeAdmin = await _context.Users
-                .AnyAsync(u =>
-                    u.UserId == currentUserId &&
-                    u.Role == "Admin" &&
-                    u.IsActive);
-
-            if (!activeAdmin)
-            {
-                return Forbid();
-            }
-
-            await using var transaction =
-                await _context.Database.BeginTransactionAsync();
-
-            try
-            {
-                // Kiểm tra hóa đơn tồn tại
-                var order = await _context.Orders
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(o =>
-                        o.OrderId == id);
-
-                if (order == null)
-                {
-                    return NotFound(new
-                    {
-                        message = "Không tìm thấy hóa đơn!"
-                    });
-                }
-
-                // Kiểm tra hóa đơn đã hủy
-                if (order.Status == CancelledStatus)
-                {
-                    return Conflict(new
-                    {
-                        message = "Hóa đơn đã được hủy trước đó!"
-                    });
-                }
-
-                // Chỉ cho phép hủy hóa đơn đã thanh toán
-                if (order.Status != PaidStatus)
-                {
-                    return Conflict(new
-                    {
-                        message = "Trạng thái hóa đơn không cho phép hủy!"
-                    });
-                }
-
-                // Cập nhật trạng thái có điều kiện
-                // Ngăn hoàn tồn kho hai lần
-                int affectedRows = await _context.Orders
-                    .Where(o =>
-                        o.OrderId == id &&
-                        o.Status == PaidStatus)
-                    .ExecuteUpdateAsync(setters => setters
-                        .SetProperty(
-                            o => o.Status,
-                            CancelledStatus));
-
-                if (affectedRows == 0)
-                {
-                    return Conflict(new
-                    {
-                        message = "Hóa đơn đã được xử lý trước đó!"
-                    });
-                }
-
-                // Lấy chi tiết hóa đơn
-                var details = await _context.OrderDetails
-                    .AsNoTracking()
-                    .Where(d => d.OrderId == id)
-                    .OrderBy(d => d.ProductId)
-                    .ToListAsync();
-
-                if (details.Count == 0)
-                {
-                    return Conflict(new
-                    {
-                        message = "Hóa đơn không có chi tiết sản phẩm!"
-                    });
-                }
-
-                // Hoàn lại số lượng tồn kho
-                foreach (var detail in details)
-                {
-                    int quantity = detail.Quantity;
-
-                    if (quantity <= 0)
-                    {
-                        return Conflict(new
-                        {
-                            message = "Số lượng trong hóa đơn không hợp lệ!"
-                        });
-                    }
-
-                    int updatedProducts = await _context.Products
-                        .Where(p =>
-                            p.ProductId == detail.ProductId &&
-                            p.StockQuantity <=
-                                int.MaxValue - quantity)
-                        .ExecuteUpdateAsync(setters => setters
-                            .SetProperty(
-                                p => p.StockQuantity,
-                                p => p.StockQuantity + quantity));
-
-                    if (updatedProducts == 0)
-                    {
-                        return Conflict(new
-                        {
-                            message =
-                                $"Không thể hoàn kho sản phẩm mã {detail.ProductId}!"
-                        });
-                    }
-                }
-
-                // Xác nhận giao dịch
-                await transaction.CommitAsync();
-
-                return Ok(new
-                {
-                    success = true,
-
-                    message =
-                        "Hủy hóa đơn và hoàn lại tồn kho thành công!",
-
-                    orderId = id,
-
-                    status = CancelledStatus
-                });
-            }
-            catch (Exception ex)
-            {
-                await transaction.RollbackAsync();
-
-                _logger.LogError(
-                    ex,
-                    "Lỗi khi hủy hóa đơn {OrderId}.",
-                    id);
-
-                return StatusCode(500, new
-                {
-                    message = "Có lỗi khi hủy hóa đơn. Vui lòng thử lại!"
-                });
-            }
-        }
-
-        // ============================================
         // 10. Thống kê doanh thu
         // GET /api/Orders/statistics
         // ============================================

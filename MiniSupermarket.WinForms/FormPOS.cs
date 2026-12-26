@@ -1053,7 +1053,8 @@ namespace MiniSupermarket.WinForms
                 {
                     ProductId = item.ProductId,
 
-                    Quantity = item.Quantity
+                    Quantity = item.Quantity,
+                    UnitPrice = item.UnitPrice
                 }).ToList()
             };
 
@@ -1072,7 +1073,7 @@ namespace MiniSupermarket.WinForms
                 // Gửi hóa đơn lên Web API
                 using var response = await SendApiAsync(
                     HttpMethod.Post,
-                    "Orders",
+                    "checkout",
                     order);
 
                 if (!response.IsSuccessStatusCode)
@@ -1144,6 +1145,7 @@ namespace MiniSupermarket.WinForms
 
                     $"{paymentInfo}\n" +
 
+                    $"Điểm cộng: {invoice.RewardPointsAdded}\n" +
                     $"Trạng thái: {invoice.Status}" +
 
                     priceNotice,
@@ -1176,7 +1178,7 @@ namespace MiniSupermarket.WinForms
                 if (RetailDialog.Show("Xem trước và in hóa đơn?", "Hóa đơn",
                     MessageBoxButtons.YesNo) == DialogResult.Yes)
                 {
-                    PreviewReceipt(invoice, customer, cash);
+                    ReceiptPrinter.Preview(this, invoice, customer, cash);
                 }
 
                 await LoadCustomersAsync();
@@ -1308,6 +1310,7 @@ namespace MiniSupermarket.WinForms
 
     public class POSOrderResultDto
     {
+        public int RewardPointsAdded { get; set; }
         public bool Success { get; set; }
 
         public string Message { get; set; }
